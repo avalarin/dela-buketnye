@@ -110,10 +110,11 @@ paths:
         '404': {description: Изменяемый сотрудник не найден}
   /api/shop:
     get:
-      summary: Прочитать настройки магазина
+      summary: Прочитать настройки магазина (администратор)
       responses:
         '200': {$ref: '#/components/responses/Settings'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     put:
       summary: Сохранить часовой пояс и общую наценку от имени администратора или суперадминистратора
       requestBody:
@@ -314,6 +315,20 @@ paths:
               schema:
                 type: array
                 items: {$ref: '#/components/schemas/Batch'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/stock/timezone:
+    get:
+      summary: Часовой пояс для отображения складского журнала
+      responses:
+        '200':
+          description: Часовой пояс магазина
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [timezone]
+                properties:
+                  timezone: {type: string, example: Asia/Almaty}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /api/movements:
     get:

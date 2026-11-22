@@ -90,7 +90,7 @@ make deploy-prod DIGEST=sha256:<digest>
 
 ## GitHub Actions
 
-Workflow `CI and production` проверяет pull request в `main` и повторно проверяет коммит после merge. Проверка `Lint and tests` запускает форматирование Go, Go Vet, ESLint, проверку типов TypeScript, интеграционные тесты PostgreSQL и Playwright. В защите `main` требуется pull request и успешный статус `Lint and tests` от GitHub Actions.
+Workflow `CI and production` проверяет pull request в `main` и повторно проверяет коммит после merge. Проверка `Lint and tests` запускает форматирование Go, Go Vet, ESLint, проверку типов TypeScript, интеграционные тесты PostgreSQL и Playwright. Для блокировки merge при сбое CI защита `main` должна требовать pull request и успешный статус `Lint and tests` от GitHub Actions. В приватном репозитории GitHub отклонил включение этой защиты на текущем тарифе.
 
 После успешной проверки workflow принимает текущий коммит `main`, совпадающий с коммитом слияния pull request, собирает его образ и публикует в закрытом registry через SSH. Выкладки prod выполняются последовательно. Сервер применяет миграции, проверяет доступность приложения и при ошибке запуска пробует вернуть прежний digest. Начальная публикация workflow прямым push запускает проверки. Для ручного отката используется `make deploy-prod DIGEST=sha256:<digest>`.
 

@@ -118,6 +118,8 @@ func TestAccessLifecycle(t *testing.T) {
 	employee.Role = ""
 	staff := call("POST", "/api/login", employee, nil, 200).Result().Cookies()[0]
 	call("GET", "/api/users", nil, staff, 403)
+	call("GET", "/api/shop", nil, staff, 403)
+	call("GET", "/api/stock/timezone", nil, staff, 200)
 	call("PUT", "/api/shop", map[string]string{"timezone": "Asia/Aqtau"}, staff, 403)
 	var id int
 	if err := db.QueryRow("SELECT id FROM users WHERE email=$1", employee.Email).Scan(&id); err != nil {

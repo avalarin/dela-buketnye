@@ -6,10 +6,10 @@ export const loginPassword = (page: Page) => page.getByLabel('Пароль', {ex
 export const submitLogin = (page: Page) => page.getByRole('button', {name: 'Войти', exact: true})
 export const shop = (page: Page) => page.getByRole('heading', {name: 'Магазин', exact: true})
 
-export async function signIn(page: Page, account = owner) {
-  await page.goto('/')
+export async function signIn(page: Page, account = owner, path = '/') {
+  await page.goto(path)
   await loginEmail(page).fill(account.email)
   await loginPassword(page).fill(account.password)
   await submitLogin(page).click()
-  await expect(shop(page)).toBeVisible()
+  await expect(page.getByRole('banner')).toContainText(account.email)
 }

@@ -4,7 +4,7 @@ import { test } from './test'
 import { owner, loginEmail, loginPassword, submitLogin, shop, signIn } from './session'
 
 async function openUsers(page: Page) {
-  await page.getByRole('button', {name: 'Пользователи', exact: true}).click()
+  await page.getByRole('link', {name: 'Пользователи', exact: true}).click()
   await expect(page.getByRole('heading', {name: 'Пользователи', exact: true})).toBeVisible()
 }
 

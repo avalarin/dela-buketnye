@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"embed"
@@ -94,13 +95,22 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/users", s.authorize("superadmin", s.users))
 	mux.HandleFunc("POST /api/users", s.authorize("superadmin", s.createUser))
 	mux.HandleFunc("PATCH /api/users/{id}", s.authorize("superadmin", s.updateUser))
-	mux.HandleFunc("GET /api/shop", s.authorize("", s.shop))
+	mux.HandleFunc("GET /api/shop", s.authorize("admin", s.shop))
 	mux.HandleFunc("PUT /api/shop", s.authorize("admin", s.shop))
 	s.stockRoutes(mux)
 	s.categoryRoutes(mux)
 	mux.HandleFunc("GET /api/", func(w http.ResponseWriter, _ *http.Request) { fail(w, 404, "Запрос не найден") })
 	public, _ := fs.Sub(assets, "public")
 	mux.Handle("GET /", http.FileServer(http.FS(public)))
+	index, err := fs.ReadFile(public, "index.html")
+	if err != nil {
+		panic(err)
+	}
+	for _, path := range []string{"/shop", "/staff", "/categories", "/products", "/receipts", "/receipts/{draft}", "/batches", "/movements"} {
+		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
+			http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(index))
+		})
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")

@@ -119,7 +119,7 @@ function Login({onLogin}: {onLogin: (user: User) => void}) {
   </main>
 }
 
-function Shop({request, editable}: {request: typeof api; editable: boolean}) {
+function Shop({request}: {request: typeof api}) {
   const [settings, setSettings] = useState<Settings>()
   const [editing, setEditing] = useState(false)
   const [timezone, setTimezone] = useState('')
@@ -142,7 +142,7 @@ function Shop({request, editable}: {request: typeof api; editable: boolean}) {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!editable || !settings) return
+    if (!settings) return
     const validation = validateTimezone(timezone)
     setTimezoneError(validation)
     if (validation) return
@@ -164,10 +164,10 @@ function Shop({request, editable}: {request: typeof api; editable: boolean}) {
       <div><p className="field-title">Часовой пояс</p><p>{settings.timezone}</p></div>
       <div><p className="field-title">Общая наценка, %</p><p>{settings.markup}</p></div>
       <div><p className="field-title">Валюта</p><p>Казахстанский тенге (₸)</p></div>
-      {editable && <Button onClick={() => {
+      <Button onClick={() => {
         setTimezone(settings.timezone); setMarkup(settings.markup)
         setTimezoneError(''); setError(''); setEditing(true)
-      }}>Изменить настройки</Button>}
+      }}>Изменить настройки</Button>
     </div>}
     {settings && editing && <Dialog title="Настройки магазина" busy={busy} onDismiss={() => {setEditing(false); setError('')}}>
       <form onSubmit={save} className="stack" noValidate>
@@ -287,21 +287,51 @@ function Staff({request}: {request: typeof api}) {
   </section>
 }
 
+function currentPath() {
+  // Support bookmarks from releases that used hash routing.
+  return location.pathname === '/' && location.hash ? '/' + location.hash.slice(1) : location.pathname
+}
+
 function Workspace({user, onSessionEnd}: {user: User; onSessionEnd: () => void}) {
-  const [route, setRoute] = useState(() => location.hash.slice(1))
+  const [route, setRoute] = useState(currentPath)
   useEffect(() => {
-    const update = () => setRoute(location.hash.slice(1))
-    window.addEventListener('hashchange', update)
-    return () => window.removeEventListener('hashchange', update)
+    const update = () => setRoute(currentPath())
+    window.addEventListener('popstate', update)
+    return () => window.removeEventListener('popstate', update)
   }, [])
-  const [section, subpage] = route.split('/')
-  const page = section === 'staff' && user.role === 'superadmin' ? 'staff'
-    : section === 'categories' && user.role !== 'seller' ? 'categories'
-    : Object.hasOwn(stockPages, section) && (section !== 'receipts' || user.role !== 'seller') ? section as StockPage
-    : 'shop'
-  function setPage(value: string, replace = false) {
-    if (replace) location.replace('#' + value)
-    else location.hash = value
+
+  const admin = user.role !== 'seller'
+  const settingsPages = admin
+    ? [['shop', 'Магазин'], ['categories', 'Категории товаров'], ...(user.role === 'superadmin' ? [['staff', 'Пользователи']] : [])]
+    : []
+  const warehousePages = Object.entries(stockPages).filter(([key]) => key !== 'receipts' || admin)
+  const [, section, subpage] = route.split('/')
+  const page = [...settingsPages, ...warehousePages].some(([key]) => key === section)
+    ? section : admin ? 'shop' : 'products'
+  const path = '/' + page + (page === 'receipts' && subpage ? '/' + subpage : '')
+
+  function navigate(value: string, replace = false) {
+    const next = '/' + value
+    if (location.pathname === next && !location.hash) return
+    if (replace) history.replaceState(null, '', next)
+    else history.pushState(null, '', next)
+    setRoute(next)
+  }
+
+  useEffect(() => {
+    if (location.pathname === path && !location.hash) return
+    history.replaceState(null, '', path + location.search)
+    setRoute(path)
+  }, [path, route])
+
+  function navigationLink([key, label]: string[]) {
+    const active = page === key
+    return <a key={key} className={`button ${active ? 'primary' : 'outline'}`} href={'/' + key}
+      aria-current={active ? 'page' : undefined} onClick={event => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        event.preventDefault()
+        navigate(key)
+      }}>{label}</a>
   }
   const [error, setError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
@@ -329,19 +359,15 @@ function Workspace({user, onSessionEnd}: {user: User; onSessionEnd: () => void})
     <header className="top"><Brand /><div className="identity"><span>{user.email}<small>{names[user.role]}</small></span>
       <Button variant="outline" onClick={logout} disabled={loggingOut}>Выйти</Button></div></header>
     <main className="workspace">
-      <nav aria-label="Разделы приложения"><p>Настройки</p>
-        <Button variant={page === 'shop' ? 'primary' : 'outline'} aria-current={page === 'shop' ? 'page' : undefined} onClick={() => setPage('shop')}>Магазин</Button>
-        {user.role === 'superadmin' && <Button variant={page === 'staff' ? 'primary' : 'outline'} aria-current={page === 'staff' ? 'page' : undefined} onClick={() => setPage('staff')}>Пользователи</Button>}
-        {user.role !== 'seller' && <Button variant={page === 'categories' ? 'primary' : 'outline'} aria-current={page === 'categories' ? 'page' : undefined} onClick={() => setPage('categories')}>Категории товаров</Button>}
+      <nav aria-label="Разделы приложения">
+        {admin && <><p>Настройки</p>{settingsPages.map(navigationLink)}</>}
         <p>Склад</p>
-        {(Object.keys(stockPages) as StockPage[]).filter(key => key !== 'receipts' || user.role !== 'seller').map(key =>
-          <Button key={key} variant={page === key ? 'primary' : 'outline'} aria-current={page === key ? 'page' : undefined} onClick={() => setPage(key)}>{stockPages[key]}</Button>
-        )}
+        {warehousePages.map(navigationLink)}
       </nav>
       <div><ErrorMessage message={error} />
         {page === 'staff' ? <Staff request={request} /> : page === 'categories' ? <Categories request={request} /> : page === 'shop'
-          ? <Shop request={request} editable={user.role !== 'seller'} />
-          : <Stock key={page} page={page} request={request} admin={user.role !== 'seller'} draftRoute={page === 'receipts' ? subpage : undefined} navigate={setPage} />}
+          ? <Shop request={request} />
+          : <Stock key={page} page={page as StockPage} request={request} admin={admin} draftRoute={page === 'receipts' ? subpage : undefined} navigate={navigate} />}
       </div>
     </main>
   </>
