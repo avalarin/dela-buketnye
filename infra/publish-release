@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+case ${1:-} in
+  dev) deploy_user=dela-deploy; key=dev-deploy ;;
+  prod) deploy_user=dela-prod-deploy; key=prod-deploy ;;
+  *) exit 2 ;;
+esac
+if command -v crane >/dev/null; then
+  registry_cli=(crane)
+else
+  registry_cli=(go run github.com/google/go-containerregistry/cmd/crane@v0.20.6)
+fi
+host=${SERVER_HOST:-194.238.42.67}
+ssh_target="$deploy_user@$host"
+identity=${DEPLOY_IDENTITY:-"${CONFIG_DIR:-$PWD/.secrets}/$key"}
+platform=${SERVER_PLATFORM:-linux/amd64}
+port=${REGISTRY_PORT:-5000}
+ref=${REF:-HEAD}
+work=$(mktemp -d /tmp/dela-deploy.XXXXXXXX)
+ssh_opts=(-o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o ConnectTimeout=12 -i "$identity" -S "$work/ssh")
+if [[ -n ${DEPLOY_KNOWN_HOSTS:-} ]]; then
+  ssh_opts+=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$DEPLOY_KNOWN_HOSTS")
+fi
+cleanup() {
+  ssh "${ssh_opts[@]}" -O exit "$ssh_target" >/dev/null 2>&1 || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
+mkdir "$work/src"
+if [[ $ref == WORKTREE ]]; then
+  git ls-files -z --cached --others --exclude-standard --deduplicate |
+    while IFS= read -r -d '' path; do
+      if [[ -e $path || -L $path ]]; then printf '%s\0' "$path"; fi
+    done |
+    tar --null -T - -cf "$work/source.tar"
+  revision="worktree-$(shasum -a 256 "$work/source.tar" | cut -c1-40)"
+  tar -xf "$work/source.tar" -C "$work/src"
+else
+  revision=$(git rev-parse --verify "$ref^{commit}")
+  git archive "$revision" | tar -xf - -C "$work/src"
+fi
+registry="127.0.0.1:$port/dela-buketnye"
+image="$registry:$revision"
+docker buildx build --platform "$platform" --provenance=false \
+  --output "type=docker,dest=$work/image.tar" --build-arg "REVISION=$revision" --tag "$image" "$work/src"
+ssh "${ssh_opts[@]}" -M -fNT -o ExitOnForwardFailure=yes -L "127.0.0.1:$port:127.0.0.1:5000" "$ssh_target"
+curl -fsS "http://127.0.0.1:$port/v2/" >/dev/null
+pushed=$("${registry_cli[@]}" push --insecure "$work/image.tar" "$image")
+digest=${pushed##*@}
+[[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+ssh "${ssh_opts[@]}" "$ssh_target" "deploy $digest"
+printf '\n%s @ %s\n' "$revision" "$digest"

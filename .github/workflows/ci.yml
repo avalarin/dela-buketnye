@@ -1,0 +1,89 @@
+name: CI and production
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Lint and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm --prefix web ci --no-audit --no-fund
+      - run: make lint test-api
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: make test-e2e
+
+  production:
+    name: Deploy production
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: read
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://dela-buketnye.avalarin.net
+    steps:
+      - name: Check that this is the current merged revision
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq ".[] | select(.base.ref == \"main\" and .merged_at != null and .merge_commit_sha == \"$GITHUB_SHA\") | .number")
+          if [[ "$current" == "$GITHUB_SHA" && -n "$merged" ]]; then
+            echo 'deploy=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Production deploy requires the current revision from a merged pull request.'
+          fi
+      - uses: actions/checkout@v5
+        if: steps.release.outputs.deploy == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        if: steps.release.outputs.deploy == 'true'
+        with:
+          go-version-file: go.mod
+      - name: Publish and deploy the validated image
+        if: steps.release.outputs.deploy == 'true'
+        env:
+          PROD_DEPLOY_KEY: ${{ secrets.PROD_DEPLOY_KEY }}
+          PROD_SSH_KNOWN_HOSTS: ${{ vars.PROD_SSH_KNOWN_HOSTS }}
+        run: |
+          : "${PROD_DEPLOY_KEY:?Missing production deploy key}"
+          : "${PROD_SSH_KNOWN_HOSTS:?Missing pinned production SSH host key}"
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          printf '%s\n' "$PROD_DEPLOY_KEY" > "$work/key"
+          printf '%s\n' "$PROD_SSH_KNOWN_HOSTS" > "$work/known_hosts"
+          unset PROD_DEPLOY_KEY
+          DEPLOY_IDENTITY="$work/key" DEPLOY_KNOWN_HOSTS="$work/known_hosts" \
+            make deploy-prod-ci REF="$GITHUB_SHA"
+          curl -fsS --retry 3 --max-time 15 https://dela-buketnye.avalarin.net/ > /dev/null

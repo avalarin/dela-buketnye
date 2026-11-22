@@ -89,3 +89,6 @@
     - name: Load production HTTPS virtual host
       ansible.builtin.shell: nginx -t && systemctl reload nginx
       when: vhost.changed
+    - name: Configure the dedicated GitHub Actions account
+      ansible.builtin.include_tasks: tasks/prod-actions.yml
+      when: lookup('env', 'PROD_DEPLOY_PUBLIC_KEY') | length > 0

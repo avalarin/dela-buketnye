@@ -24,3 +24,12 @@ deploy-dev:
 deploy-prod:
 	@test -n "$(DIGEST)" || (echo 'Укажите DIGEST=sha256:… проверенного dev-релиза' >&2; exit 2)
 	./infra/deploy-prod "$(DIGEST)"
+
+.PHONY: lint deploy-prod-ci
+lint:
+	@test -z "$$(gofmt -l cmd migrations)" || (gofmt -l cmd migrations; exit 1)
+	go vet ./...
+	npm --prefix web run lint
+
+deploy-prod-ci:
+	./infra/publish-release prod

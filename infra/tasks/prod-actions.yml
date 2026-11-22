@@ -1,0 +1,67 @@
+---
+- name: Validate the production deploy public key
+  ansible.builtin.assert:
+    that: lookup('env', 'PROD_DEPLOY_PUBLIC_KEY') is match('^ssh-ed25519 [A-Za-z0-9+/=]+( [A-Za-z0-9_.@-]+)?$')
+
+- name: Install the production forced command
+  ansible.builtin.copy:
+    src: dela-prod-ssh
+    dest: /usr/local/sbin/dela-prod-ssh
+    mode: "0755"
+
+- name: Create the production deploy account
+  ansible.builtin.user:
+    name: dela-prod-deploy
+    password: "*"
+    shell: /bin/sh
+    create_home: true
+
+- name: Prepare the account's SSH directory
+  ansible.builtin.file:
+    path: /home/dela-prod-deploy/.ssh
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Authorize production release and local registry access
+  ansible.builtin.copy:
+    dest: /home/dela-prod-deploy/.ssh/authorized_keys
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      restrict,port-forwarding,permitopen="127.0.0.1:5000",command="/usr/local/sbin/dela-prod-ssh" {{ lookup('env', 'PROD_DEPLOY_PUBLIC_KEY') }}
+
+- name: Restrict production SSH forwarding
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/81-dela-prod-deploy.conf
+    mode: "0644"
+    content: |
+      Match User dela-prod-deploy
+        AllowTcpForwarding local
+        AllowStreamLocalForwarding no
+        PasswordAuthentication no
+        KbdInteractiveAuthentication no
+        PermitTunnel no
+        PermitUserRC no
+      Match all
+  register: prod_sshd
+
+- name: Check SSH configuration
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+
+- name: Reload SSH configuration
+  ansible.builtin.systemd:
+    name: ssh
+    state: reloaded
+  when: prod_sshd.changed
+
+- name: Permit the production deploy account to invoke the release program
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/dela-prod
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+    content: |
+      dela-prod-deploy ALL=(root) NOPASSWD: /usr/local/sbin/dela-prod-deploy
