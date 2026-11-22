@@ -33,11 +33,23 @@ func TestAccessLifecycle(t *testing.T) {
 	if err := goose.UpTo(db, ".", 1); err != nil {
 		t.Fatal(err)
 	}
+	if err := goose.UpTo(db, ".", 3); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("INSERT INTO products(name,category) VALUES ('Existing product','flower')"); err != nil {
+		t.Fatal(err)
+	}
 	if err := goose.Up(db, "."); err != nil {
 		t.Fatal(err)
 	}
 	if err := goose.Up(db, "."); err != nil {
 		t.Fatal(err)
+	}
+	var categoryID, categoryName string
+	err = db.QueryRow(`SELECT p.category,c.name FROM products p
+		JOIN product_categories c ON c.id=p.category WHERE p.name='Existing product'`).Scan(&categoryID, &categoryName)
+	if err != nil || categoryID != "flower" || categoryName != "Цветы" {
+		t.Fatalf("migration changed the existing product category: %q %q, %v", categoryID, categoryName, err)
 	}
 	s := &server{db: db, origin: "https://test.example"}
 	handler := s.routes()
@@ -130,7 +142,7 @@ func TestAccessLifecycle(t *testing.T) {
 	call("PUT", "/api/shop", map[string]string{"timezone": "Asia/Aqtau"}, staff, 200)
 	read := call("GET", "/api/shop", nil, root, 200)
 	var settings shopSettings
-	if err := json.Unmarshal(read.Body.Bytes(), &settings); err != nil || settings != (shopSettings{"Asia/Aqtau", "KZT"}) {
+	if err := json.Unmarshal(read.Body.Bytes(), &settings); err != nil || settings != (shopSettings{Timezone: "Asia/Aqtau", Currency: "KZT", Markup: "0"}) {
 		t.Fatalf("stored settings=%+v, err=%v", settings, err)
 	}
 	call("PATCH", path, map[string]string{"password": "replacement-password"}, root, 200)

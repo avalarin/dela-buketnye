@@ -1,0 +1,21 @@
+\set ON_ERROR_STOP on
+BEGIN;
+SELECT 'CREATE ROLE prod_app LOGIN CONNECTION LIMIT 12' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname='prod_app') \gexec
+SELECT 'CREATE ROLE prod_migrate LOGIN CONNECTION LIMIT 3' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname='prod_migrate') \gexec
+ALTER ROLE prod_app PASSWORD '{{ prod_app_password }}';
+ALTER ROLE prod_migrate PASSWORD '{{ prod_migration_password }}';
+GRANT CONNECT ON DATABASE shop TO prod_app, prod_migrate;
+ALTER ROLE prod_app IN DATABASE shop SET search_path = prod;
+ALTER ROLE prod_migrate IN DATABASE shop SET search_path = prod;
+ALTER ROLE prod_app SET statement_timeout = '5s';
+ALTER ROLE prod_app SET idle_in_transaction_session_timeout = '10s';
+ALTER ROLE prod_migrate SET statement_timeout = '60s';
+ALTER ROLE prod_migrate SET lock_timeout = '10s';
+CREATE SCHEMA IF NOT EXISTS prod;
+ALTER SCHEMA prod OWNER TO prod_migrate;
+REVOKE ALL ON SCHEMA prod FROM PUBLIC, dev_app, dev_migrate;
+REVOKE ALL ON SCHEMA dev FROM PUBLIC, prod_app, prod_migrate;
+GRANT USAGE ON SCHEMA prod TO prod_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE prod_migrate IN SCHEMA prod GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO prod_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE prod_migrate IN SCHEMA prod GRANT USAGE, SELECT ON SEQUENCES TO prod_app;
+COMMIT;

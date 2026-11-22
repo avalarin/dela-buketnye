@@ -1,0 +1,91 @@
+---
+- name: Configure the production environment
+  hosts: all
+  become: true
+  vars:
+    root: /opt/dela-buketnye-prod
+    shared_root: /opt/dela-buketnye
+    stage: prod
+    dela_domain: "{{ prod_domain }}"
+    dela_port: 8080
+  tasks:
+    - name: Create production directory
+      ansible.builtin.file:
+        path: "{{ root }}"
+        state: directory
+        mode: "0700"
+    - name: Create production file storage
+      ansible.builtin.file:
+        path: "{{ root }}/files"
+        state: directory
+        owner: "10001"
+        group: "10001"
+        mode: "0700"
+    - name: Install production compose file
+      ansible.builtin.copy:
+        src: prod-compose.yml
+        dest: "{{ root }}/compose.yml"
+        mode: "0644"
+    - name: Configure production app and migration secrets
+      ansible.builtin.copy:
+        dest: "{{ root }}/{{ item.file }}"
+        mode: "0600"
+        content: |
+          DATABASE_URL=postgres://{{ item.role }}:{{ item.password }}@db/shop?sslmode=disable&search_path=prod
+          PUBLIC_ORIGIN=https://{{ prod_domain }}
+      loop:
+        - {file: app.env, role: prod_app, password: "{{ prod_app_password }}"}
+        - {file: migrate.env, role: prod_migrate, password: "{{ prod_migration_password }}"}
+      no_log: true
+    - name: Configure production domain
+      ansible.builtin.copy:
+        dest: "{{ root }}/.env"
+        mode: "0600"
+        content: "PROD_DOMAIN={{ prod_domain }}\n"
+    - name: Install production PostgreSQL role setup
+      ansible.builtin.template:
+        src: prod-db.sql.j2
+        dest: "{{ root }}/init-db.sql"
+        mode: "0600"
+      no_log: true
+    - name: Apply production PostgreSQL role setup
+      ansible.builtin.shell: docker compose exec -T db psql -X -U postgres -d shop < /opt/dela-buketnye-prod/init-db.sql
+      args:
+        chdir: "{{ shared_root }}"
+      changed_when: false
+      no_log: true
+    - name: Install production release script
+      ansible.builtin.copy:
+        src: dela-prod-deploy
+        dest: /usr/local/sbin/dela-prod-deploy
+        mode: "0755"
+    - name: Check whether the production certificate exists
+      ansible.builtin.stat:
+        path: "/etc/letsencrypt/live/{{ prod_domain }}/fullchain.pem"
+      register: certificate
+    - name: Install HTTP virtual host for a new domain
+      ansible.builtin.template:
+        src: nginx.conf.j2
+        dest: /etc/nginx/conf.d/dela-prod.conf
+        mode: "0644"
+      vars:
+        dela_tls: false
+      when: not certificate.stat.exists
+    - name: Load HTTP virtual host
+      ansible.builtin.shell: nginx -t && systemctl reload nginx
+      when: not certificate.stat.exists
+    - name: Obtain the production certificate
+      ansible.builtin.command:
+        argv: "{{ ['certbot', 'certonly', '--webroot', '-w', '/var/www/dela-acme', '--cert-name', prod_domain, '-d', prod_domain, '--non-interactive', '--agree-tos'] + (['--email', certbot_email] if certbot_email else ['--register-unsafely-without-email']) }}"
+      when: not certificate.stat.exists
+    - name: Install HTTPS virtual host
+      ansible.builtin.template:
+        src: nginx.conf.j2
+        dest: /etc/nginx/conf.d/dela-prod.conf
+        mode: "0644"
+      vars:
+        dela_tls: true
+      register: vhost
+    - name: Load production HTTPS virtual host
+      ansible.builtin.shell: nginx -t && systemctl reload nginx
+      when: vhost.changed

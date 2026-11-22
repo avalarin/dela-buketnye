@@ -4,6 +4,9 @@
   become: true
   vars:
     root: /opt/dela-buketnye
+    stage: dev
+    dela_domain: "{{ dev_domain }}"
+    dela_port: 8081
   tasks:
     - name: Install host packages
       ansible.builtin.apt:

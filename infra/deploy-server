@@ -20,3 +20,9 @@ else
 fi
 ANSIBLE_PIPELINING=true ANSIBLE_LOCAL_TEMP="${TMPDIR:-/tmp}/dela-ansible" ansible-playbook \
   -i "$host," -u "$user" "$@" infra/server.yml --extra-vars "@$local_dir/server.json"
+
+if [[ ${ENABLE_PROD:-0} == 1 ]]; then
+  CONFIG_DIR="$local_dir" python3 infra/configure-prod.py
+  ANSIBLE_PIPELINING=true ANSIBLE_LOCAL_TEMP="${TMPDIR:-/tmp}/dela-ansible" ansible-playbook \
+    -i "$host," -u "$user" "$@" infra/prod.yml --extra-vars "@$local_dir/prod.json"
+fi

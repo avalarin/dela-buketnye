@@ -1,20 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, type Page } from '@playwright/test'
 import { test } from './test'
-
-const owner = {email: 'owner@example.test', password: 'e2e-owner-password'}
-const loginEmail = (page: Page) => page.getByLabel('Логин (email)', {exact: true})
-const loginPassword = (page: Page) => page.getByLabel('Пароль', {exact: true})
-const submitLogin = (page: Page) => page.getByRole('button', {name: 'Войти', exact: true})
-const shop = (page: Page) => page.getByRole('heading', {name: 'Магазин', exact: true})
-
-async function signIn(page: Page, account = owner) {
-  await page.goto('/')
-  await loginEmail(page).fill(account.email)
-  await loginPassword(page).fill(account.password)
-  await submitLogin(page).click()
-  await expect(shop(page)).toBeVisible()
-}
+import { owner, loginEmail, loginPassword, submitLogin, shop, signIn } from './session'
 
 async function openUsers(page: Page) {
   await page.getByRole('button', {name: 'Пользователи', exact: true}).click()
@@ -82,11 +69,19 @@ test.describe('Вход', () => {
 test.describe('Настройки магазина', () => {
   test('изменение часового пояса сохраняется после перезагрузки', async ({page}) => {
     await signIn(page)
+    const edit = page.getByRole('button', {name: 'Изменить настройки'})
+    await edit.click()
+    const dialog = page.getByRole('dialog', {name: 'Настройки магазина'})
+    await expect(dialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(edit).toBeFocused()
+    await edit.click()
     await choose(page, 'Часовой пояс', 'Asia/Aqtau')
     await page.getByRole('button', {name: 'Сохранить', exact: true}).click()
     await expect(page.getByRole('status')).toHaveText('Настройки сохранены')
     await page.reload()
-    await expect(page.getByRole('combobox', {name: 'Часовой пояс'})).toHaveText(/Asia\/Aqtau/)
+    await expect(page.getByText('Asia/Aqtau', {exact: true})).toBeVisible()
   })
 })
 
@@ -99,6 +94,7 @@ test.describe('Управление пользователями', () => {
   test('создание сотрудника сохраняет его и выбранную роль', async ({page}) => {
     const email = `create-${randomUUID()}@example.test`
     await page.getByRole('button', {name: 'Добавить сотрудника', exact: true}).click()
+    await expect(page.getByRole('dialog', {name: 'Новый сотрудник'})).toBeVisible()
     await page.getByLabel('Email', {exact: true}).fill(email)
     await choose(page, 'Роль', 'Администратор')
     await page.getByLabel('Пароль', {exact: true}).fill('🌷'.repeat(6))
@@ -139,6 +135,7 @@ test.describe('Управление пользователями', () => {
     await page.reload()
     await openUsers(page)
     await page.getByRole('button', {name: `Изменить ${email}`, exact: true}).click()
+    await expect(page.getByRole('dialog', {name: email})).toBeVisible()
     await choose(page, 'Роль', 'Администратор')
     await page.getByLabel('Новый пароль (необязательно)', {exact: true}).fill('новый🌷')
     await page.getByRole('button', {name: 'Сохранить', exact: true}).click()

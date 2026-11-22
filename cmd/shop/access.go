@@ -44,7 +44,10 @@ func fail(w http.ResponseWriter, status int, message string) {
 	reply(w, status, map[string]string{"error": message})
 }
 func read(w http.ResponseWriter, r *http.Request, value any) bool {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+	return readLimit(w, r, value, 8192)
+}
+func readLimit(w http.ResponseWriter, r *http.Request, value any, limit int64) bool {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(value) != nil || decoder.Decode(new(any)) != io.EOF {
 		fail(w, 400, "Некорректные данные запроса")
@@ -297,6 +300,7 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request, _ user) {
 type shopSettings struct {
 	Timezone string `json:"timezone"`
 	Currency string `json:"currency"`
+	Markup   string `json:"markup"`
 }
 
 func (s *server) shop(w http.ResponseWriter, r *http.Request, _ user) {
@@ -304,7 +308,8 @@ func (s *server) shop(w http.ResponseWriter, r *http.Request, _ user) {
 	ctx := r.Context()
 	if r.Method == "PUT" {
 		var input struct {
-			Timezone string `json:"timezone"`
+			Timezone string  `json:"timezone"`
+			Markup   *string `json:"markup"`
 		}
 		if !read(w, r, &input) {
 			return
@@ -313,11 +318,15 @@ func (s *server) shop(w http.ResponseWriter, r *http.Request, _ user) {
 			fail(w, 400, "Выберите действительный часовой пояс IANA")
 			return
 		}
-		if err := s.db.QueryRowContext(ctx, "UPDATE shop SET timezone=$1 WHERE singleton RETURNING timezone", input.Timezone).Scan(&settings.Timezone); err != nil {
+		if input.Markup != nil && !validMarkup(*input.Markup) {
+			fail(w, 400, "Введите наценку от −100 до 10000% с точностью до четырёх знаков")
+			return
+		}
+		if err := s.db.QueryRowContext(ctx, "UPDATE shop SET timezone=$1, markup=coalesce($2::numeric, markup) WHERE singleton RETURNING timezone, trim_scale(markup)::text", input.Timezone, input.Markup).Scan(&settings.Timezone, &settings.Markup); err != nil {
 			internal(w, err)
 			return
 		}
-	} else if err := s.db.QueryRowContext(ctx, "SELECT timezone FROM shop WHERE singleton").Scan(&settings.Timezone); err != nil {
+	} else if err := s.db.QueryRowContext(ctx, "SELECT timezone, trim_scale(markup)::text FROM shop WHERE singleton").Scan(&settings.Timezone, &settings.Markup); err != nil {
 		internal(w, err)
 		return
 	}

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Дела Букетные
-  version: 1.0.0
+  version: 2.0.0
 servers:
   - url: /
 security:
@@ -115,7 +115,7 @@ paths:
         '200': {$ref: '#/components/responses/Settings'}
         '401': {$ref: '#/components/responses/Unauthorized'}
     put:
-      summary: Сохранить часовой пояс от имени администратора или суперадминистратора
+      summary: Сохранить часовой пояс и общую наценку от имени администратора или суперадминистратора
       requestBody:
         required: true
         content:
@@ -125,14 +125,269 @@ paths:
               required: [timezone]
               properties:
                 timezone: {type: string, example: Asia/Almaty}
+                markup: {type: string, example: '75', description: Общая наценка в процентах}
       responses:
         '200': {$ref: '#/components/responses/Settings'}
         '400': {$ref: '#/components/responses/Invalid'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /api/categories:
+    get:
+      summary: Список категорий товаров
+      responses:
+        '200':
+          description: Категории и количество товаров в каждой
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Category'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      summary: Добавить категорию (администратор)
+      requestBody: {$ref: '#/components/requestBodies/CategoryName'}
+      responses:
+        '200': {$ref: '#/components/responses/CategoryId'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Название категории уже используется}
+  /api/categories/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+    put:
+      summary: Переименовать категорию (администратор)
+      requestBody: {$ref: '#/components/requestBodies/CategoryName'}
+      responses:
+        '200': {$ref: '#/components/responses/CategoryId'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Категория не найдена}
+        '409': {description: Название категории уже используется}
+    delete:
+      summary: Перенести товары в другую категорию и удалить исходную (администратор)
+      parameters:
+        - name: target
+          in: query
+          description: Идентификатор существующей категории назначения
+          required: true
+          schema: {type: string, minLength: 1}
+      responses:
+        '204': {description: Товары перенесены и категория удалена}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Удаляемая категория не найдена}
+        '409': {description: Категория назначения недоступна}
+  /api/products:
+    get:
+      summary: Список товаров
+      responses:
+        '200':
+          description: Успешный результат
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Product'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      summary: Добавить товар (администратор)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProductInput'}
+      responses:
+        '200':
+          description: Успешный результат
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Конфликт текущего состояния}
+  /api/products/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    put:
+      summary: Изменить товар (администратор)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProductInput'}
+      responses:
+        '200':
+          description: Успешный результат
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Конфликт текущего состояния}
+        '404': {description: Запись не найдена}
+  /api/receipts:
+    get:
+      summary: Накладные (администратор)
+      responses:
+        '200':
+          description: Успешный результат
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Receipt'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      summary: Создать черновик (администратор)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Draft'}
+      responses:
+        '200':
+          description: Успешный результат
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Конфликт текущего состояния}
+  /api/receipts/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    put:
+      summary: Заменить черновик (администратор)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Draft'}
+      responses:
+        '200':
+          description: Успешный результат
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Конфликт текущего состояния}
+        '404': {description: Запись не найдена}
+  /api/receipts/{id}/post:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      summary: Провести накладную (администратор)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReceiptVersion'}
+      responses:
+        '200':
+          description: Успешный результат
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Конфликт текущего состояния}
+        '404': {description: Запись не найдена}
+  /api/batches:
+    get:
+      summary: Остатки по партиям
+      responses:
+        '200':
+          description: Успешный результат
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Batch'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/movements:
+    get:
+      summary: Журнал движений
+      responses:
+        '200':
+          description: Успешный результат
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Movement'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/writeoffs:
+    post:
+      summary: Подтвердить списание
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Writeoff'}
+      responses:
+        '200':
+          description: Успешный результат
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Конфликт текущего состояния}
+        '404': {description: Запись не найдена}
+  /api/movements/{id}/photo:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      summary: Открыть закрытое фото списания
+      responses:
+        '200':
+          description: Успешный результат
+          content:
+            image/png:
+              schema: {type: string, format: binary}
+            image/jpeg:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {description: Запись не найдена}
 components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: integer, minimum: 1}
   securitySchemes:
     session: {type: apiKey, in: cookie, name: __Host-session}
+  requestBodies:
+    CategoryName:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [name]
+            properties:
+              name: {type: string, minLength: 1, maxLength: 120}
   schemas:
+    Category:
+      type: object
+      required: [id, name, product_count]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        product_count: {type: integer, minimum: 0}
     StaffRole: {type: string, enum: [admin, seller]}
     User:
       type: object
@@ -147,17 +402,132 @@ components:
       required: [error]
       properties:
         error: {type: string}
+    IdResult:
+      type: object
+      required: [id]
+      properties:
+        id: {type: integer, minimum: 1}
+    Money:
+      type: integer
+      minimum: 0
+      description: Сумма в сотых тенге
+    Markup:
+      type: [string, 'null']
+      description: Процент в виде строки с точкой и до четырёх знаков либо null
+      example: '87.5'
+    ProductInput:
+      type: object
+      required: [name, category]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        category: {type: string, description: Идентификатор категории}
+        markup:
+          $ref: '#/components/schemas/Markup'
+          description: При PUT отсутствие поля сохраняет текущую наценку, null включает общую наценку
+    Product:
+      allOf:
+        - {$ref: '#/components/schemas/ProductInput'}
+        - type: object
+          required: [id, category_name, retail, markup, remaining]
+          properties:
+            id: {type: integer}
+            category_name: {type: string}
+            retail: {$ref: '#/components/schemas/Money'}
+            markup: {$ref: '#/components/schemas/Markup'}
+            remaining: {type: integer, minimum: 0}
+    ReceiptLine:
+      type: object
+      required: [product_id, quantity, cost, retail, previous_retail, keep_price, markup]
+      properties:
+        product_id: {type: integer, minimum: 1}
+        quantity: {type: integer, minimum: 1, maximum: 10000}
+        cost: {$ref: '#/components/schemas/Money', maximum: 10000000000}
+        retail: {$ref: '#/components/schemas/Money', maximum: 10000000000}
+        previous_retail: {$ref: '#/components/schemas/Money', maximum: 10000000000}
+        keep_price: {type: boolean}
+        markup: {$ref: '#/components/schemas/Markup'}
+    Draft:
+      type: object
+      required: [reference, received, lines]
+      properties:
+        reference: {type: string, minLength: 1, maxLength: 120}
+        received: {type: string, format: date}
+        version: {type: integer, description: Версия открытого черновика при PUT}
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 40
+          items: {$ref: '#/components/schemas/ReceiptLine'}
+    Receipt:
+      allOf:
+        - {$ref: '#/components/schemas/Draft'}
+        - type: object
+          required: [id, version, posted_at, total]
+          properties:
+            id: {type: integer}
+            posted_at: {type: [string, 'null'], format: date-time}
+            total: {$ref: '#/components/schemas/Money'}
+    ReceiptVersion:
+      type: object
+      required: [version]
+      properties:
+        version: {type: integer, minimum: 1}
+    Batch:
+      type: object
+      required: [id, product_id, remaining, name, retail, received, reference, cost]
+      properties:
+        id: {type: integer}
+        product_id: {type: integer}
+        remaining: {type: integer, minimum: 0}
+        name: {type: string}
+        retail: {$ref: '#/components/schemas/Money'}
+        received: {type: string, format: date}
+        reference: {type: string}
+        cost: {$ref: '#/components/schemas/Money'}
+    Movement:
+      type: object
+      required: [id, batch_id, quantity, reason, comment, created_at, name, cost, has_photo]
+      properties:
+        id: {type: integer}
+        batch_id: {type: integer}
+        quantity: {type: integer}
+        reason: {type: string, enum: [receipt, wilt, damage, spoilage, shortage, other]}
+        comment: {type: string}
+        created_at: {type: string, format: date-time}
+        name: {type: string}
+        cost: {$ref: '#/components/schemas/Money'}
+        has_photo: {type: boolean}
+    Writeoff:
+      type: object
+      required: [batch_id, quantity, reason, request_id]
+      properties:
+        batch_id: {type: integer, minimum: 1}
+        quantity: {type: integer, minimum: 1, maximum: 10000}
+        reason: {type: string, enum: [wilt, damage, spoilage, shortage, other]}
+        comment: {type: string, maxLength: 1000, description: Обязателен для shortage и other}
+        photo: {type: [string, 'null'], contentEncoding: base64, description: 'JPEG или PNG до 4 МиБ. Обязательно для wilt, damage и spoilage.'}
+        request_id: {type: string, format: uuid}
   responses:
+    CategoryId:
+      description: Идентификатор категории
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id]
+            properties:
+              id: {type: string}
     Settings:
       description: Настройки магазина
       content:
         application/json:
           schema:
             type: object
-            required: [timezone, currency]
+            required: [timezone, currency, markup]
             properties:
               timezone: {type: string}
               currency: {type: string, const: KZT}
+              markup: {type: string, example: '75'}
     Unauthorized:
       description: Неверные данные входа или отсутствующий сеанс
       content:

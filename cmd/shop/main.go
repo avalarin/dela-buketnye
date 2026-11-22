@@ -96,6 +96,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("PATCH /api/users/{id}", s.authorize("superadmin", s.updateUser))
 	mux.HandleFunc("GET /api/shop", s.authorize("", s.shop))
 	mux.HandleFunc("PUT /api/shop", s.authorize("admin", s.shop))
+	s.stockRoutes(mux)
+	s.categoryRoutes(mux)
 	mux.HandleFunc("GET /api/", func(w http.ResponseWriter, _ *http.Request) { fail(w, 404, "Запрос не найден") })
 	public, _ := fs.Sub(assets, "public")
 	mux.Handle("GET /", http.FileServer(http.FS(public)))

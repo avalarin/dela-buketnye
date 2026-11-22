@@ -1,0 +1,24 @@
+services:
+  app:
+    image: ${APP_IMAGE:-local/unconfigured}
+    restart: unless-stopped
+    env_file: app.env
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:8080:8080"]
+    networks: [shop]
+    volumes: ["./files:/data"]
+  migrate:
+    image: ${APP_IMAGE:-local/unconfigured}
+    profiles: ["maintenance"]
+    env_file: migrate.env
+    command: ["migrate"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [shop]
+networks:
+  shop:
+    external: true
+    name: dela-buketnye_shop

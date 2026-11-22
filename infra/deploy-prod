@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $# == 1 && $1 =~ ^sha256:[0-9a-f]{64}$ ]] || exit 2
+ssh_options=(-o BatchMode=yes -o ConnectTimeout=12)
+if [[ -n ${SERVER_IDENTITY:-} ]]; then
+  ssh_options+=(-o IdentitiesOnly=yes -o IdentityAgent=none -i "$SERVER_IDENTITY")
+fi
+ssh "${ssh_options[@]}" "${SERVER_USER:-debian}@${SERVER_HOST:-194.238.42.67}" \
+  "sudo -n /usr/local/sbin/dela-prod-deploy $1"

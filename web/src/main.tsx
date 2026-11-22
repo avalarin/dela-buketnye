@@ -4,12 +4,17 @@ import { createRoot } from 'react-dom/client'
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import type { ColumnDef } from '@tanstack/react-table'
 import { Button } from './components/ui/button'
+import { Dialog } from './components/ui/dialog'
+import { ToastProvider, useToast } from './components/ui/toast'
 import { Select } from './components/ui/select'
+import { Categories } from './categories'
+import { Stock, stockPages } from './stock'
+import type { StockPage } from './stock'
 import './style.css'
 
 type Role = 'seller' | 'admin' | 'superadmin'
 type User = {id: number; email: string; role: Role; active: boolean}
-type Settings = {timezone: string; currency: 'KZT'}
+type Settings = {timezone: string; currency: 'KZT'; markup: string}
 const names = {seller: 'Продавец', admin: 'Администратор', superadmin: 'Суперадминистратор'}
 const passwordHelp = 'Пароль должен содержать от 6 до 72 символов.'
 const staffRoles = [{value: 'seller', label: names.seller}, {value: 'admin', label: names.admin}]
@@ -116,14 +121,17 @@ function Login({onLogin}: {onLogin: (user: User) => void}) {
 
 function Shop({request, editable}: {request: typeof api; editable: boolean}) {
   const [settings, setSettings] = useState<Settings>()
+  const [editing, setEditing] = useState(false)
   const [timezone, setTimezone] = useState('')
+  const [markup, setMarkup] = useState('')
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const showToast = useToast()
   const [error, setError] = useState('')
   useEffect(() => {
     request<Settings>('shop').then(data => {
       setSettings(data)
       setTimezone(data.timezone)
+      setMarkup(data.markup)
     }).catch(e => setError(e.message))
   }, [request])
   const timezoneOptions = settings && !timezones.includes(settings.timezone)
@@ -140,31 +148,47 @@ function Shop({request, editable}: {request: typeof api; editable: boolean}) {
     if (validation) return
     setBusy(true)
     setError('')
-    setMessage('')
     try {
-      const data = await request<Settings>('shop', 'PUT', {timezone})
+      const data = await request<Settings>('shop', 'PUT', {timezone, markup: markup === settings.markup ? undefined : markup.replace(',', '.')})
       setSettings(data)
       setTimezone(data.timezone)
-      setMessage('Настройки сохранены')
+      setMarkup(data.markup)
+      setEditing(false)
+      showToast('Настройки сохранены')
     } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
   return <section className="panel">
     <h1>Магазин</h1>
-    <ErrorMessage message={error} />
-    {settings && <form onSubmit={save} className="stack" noValidate>
-      <div className="field">
-        <label htmlFor="shop-timezone">Часовой пояс</label>
-        {editable
-          ? <Select id="shop-timezone" value={timezone} onValueChange={value => {
-            setTimezone(value); setMessage(''); setError(''); setTimezoneError(validateTimezone(value))
-          }} onBlur={() => setTimezoneError(validateTimezone(timezone))} error={timezoneError} options={timezoneOptions.map(zone => ({value: zone, label: zone}))} disabled={busy} />
-          : <input id="shop-timezone" value={settings.timezone} readOnly />}
-        <FieldError id="shop-timezone-error" message={timezoneError} />
-      </div>
+    {!editing && <ErrorMessage message={error} />}
+    {settings && <div className="stack">
+      <div><p className="field-title">Часовой пояс</p><p>{settings.timezone}</p></div>
+      <div><p className="field-title">Общая наценка, %</p><p>{settings.markup}</p></div>
       <div><p className="field-title">Валюта</p><p>Казахстанский тенге (₸)</p></div>
-      {editable && <Button type="submit" disabled={busy || timezone === settings.timezone}>Сохранить</Button>}
-      {message && <p role="status" className="notice">{message}</p>}
-    </form>}
+      {editable && <Button onClick={() => {
+        setTimezone(settings.timezone); setMarkup(settings.markup)
+        setTimezoneError(''); setError(''); setEditing(true)
+      }}>Изменить настройки</Button>}
+    </div>}
+    {settings && editing && <Dialog title="Настройки магазина" busy={busy} onDismiss={() => {setEditing(false); setError('')}}>
+      <form onSubmit={save} className="stack" noValidate>
+        <ErrorMessage message={error} />
+        <div className="field">
+          <label htmlFor="shop-timezone">Часовой пояс</label>
+          <Select id="shop-timezone" value={timezone} onValueChange={value => {
+              setTimezone(value); setError(''); setTimezoneError(validateTimezone(value))
+            }} onBlur={() => setTimezoneError(validateTimezone(timezone))} error={timezoneError} options={timezoneOptions.map(zone => ({value: zone, label: zone}))} disabled={busy} />
+          <FieldError id="shop-timezone-error" message={timezoneError} />
+        </div>
+        <div className="field"><label htmlFor="shop-markup">Общая наценка, %</label>
+          <input id="shop-markup" inputMode="decimal" value={markup} disabled={busy}
+            onChange={e => {setMarkup(e.target.value); setError('')}} />
+        </div>
+        <div className="actions">
+          <Button type="submit" disabled={busy || (timezone === settings.timezone && markup === settings.markup)}>Сохранить</Button>
+          <Button variant="outline" disabled={busy} onClick={() => {setEditing(false); setError('')}}>Отмена</Button>
+        </div>
+      </form>
+    </Dialog>}
   </section>
 }
 
@@ -178,7 +202,7 @@ function Staff({request}: {request: typeof api}) {
   const validateRole = (role: FormDataEntryValue | null) =>
     role === 'seller' || role === 'admin' ? '' : 'Выберите роль сотрудника'
   const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
+  const showToast = useToast()
   useEffect(() => {
     request<User[]>('users').then(setUsers).catch(e => setError(e.message))
   }, [request])
@@ -190,7 +214,6 @@ function Staff({request}: {request: typeof api}) {
     const email = emailInput?.value.trim() ?? editing?.email
     const role = form.get('role')
     const password = String(form.get('password') ?? '')
-    setMessage('')
     setError('')
     const next = {
       email: emailInput ? emailError(emailInput) : '',
@@ -209,7 +232,7 @@ function Staff({request}: {request: typeof api}) {
         })
         : await request<User>('users', 'POST', {...input, email})
       setUsers(current => [...current.filter(user => user.id !== updated.id), updated].sort((a,b) => a.email.localeCompare(b.email)))
-      setMessage(editing ? 'Изменения сохранены' : 'Сотрудник добавлен')
+      showToast(editing ? 'Изменения сохранены' : 'Сотрудник добавлен')
       setEditing(undefined)
       setCreating(false)
     } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
@@ -221,38 +244,40 @@ function Staff({request}: {request: typeof api}) {
     {header: 'Статус', cell: ({row}) => row.original.active ? 'Активен' : 'Отключён'},
     {id: 'actions', header: 'Действия', cell: ({row}) => row.original.role !== 'superadmin' &&
       <Button variant="outline" disabled={busy} onClick={() => {
-        setEditing(row.original); setCreating(false); clearErrors(); setMessage('')
+        setEditing(row.original); setCreating(false); clearErrors()
       }} aria-label={'Изменить ' + row.original.email}>Изменить</Button>},
   ]
+  const dismiss = () => {setCreating(false); setEditing(undefined); clearErrors()}
   const table = useReactTable({data: users, columns, getCoreRowModel: getCoreRowModel()})
   return <section className="panel">
     <div className="section-heading"><h1>Пользователи</h1><Button disabled={busy} onClick={() => {
-      setEditing(undefined); setCreating(true); clearErrors(); setMessage('')
+      setEditing(undefined); setCreating(true); clearErrors()
     }}>Добавить сотрудника</Button></div>
-    <ErrorMessage message={error} />
-    {message && <p role="status" className="notice">{message}</p>}
-    {(creating || editing) && <form className="stack editor" key={editing?.id ?? 'create'} noValidate onSubmit={save}>
-      <h2>{editing ? editing.email : 'Новый сотрудник'}</h2>
-      {!editing && <ValidatedInput id="employee-email" label="Email" name="email" type="email" required autoComplete="off"
-        validate={emailError} error={errors.email} onValidation={email => setErrors(current => ({...current, email}))} />}
-      <div className="field">
-        <label htmlFor="employee-role">Роль</label>
-        <Select id="employee-role" name="role" defaultValue={editing?.role ?? 'seller'} options={staffRoles}
-          error={errors.role}
-          onValueChange={value => setErrors(current => ({...current, role: validateRole(value)}))}
-          onBlur={form => setErrors(current => ({...current, role: validateRole(form ? new FormData(form).get('role') : null)}))} />
-        <FieldError id="employee-role-error" message={errors.role} />
-      </div>
-      <ValidatedInput id="employee-password" label={editing ? 'Новый пароль (необязательно)' : 'Пароль'}
-        name="password" type="password" required={!editing} autoComplete="new-password" title={passwordHelp}
-        validate={input => passwordError(input.value, editing ? 'optional' : 'required')}
-        error={errors.password} onValidation={password => setErrors(current => ({...current, password}))} />
-      {editing && <label className="check"><input name="active" type="checkbox" defaultChecked={editing.active} /> Доступ разрешён</label>}
-      <div className="actions">
-        <Button type="submit" disabled={busy}>Сохранить</Button>
-        <Button variant="outline" disabled={busy} onClick={() => {setCreating(false); setEditing(undefined); clearErrors()}}>Отмена</Button>
-      </div>
-    </form>}
+    {!(creating || editing) && <ErrorMessage message={error} />}
+    {(creating || editing) && <Dialog title={editing ? editing.email : 'Новый сотрудник'} busy={busy} onDismiss={dismiss}>
+      <form className="stack" key={editing?.id ?? 'create'} noValidate onSubmit={save}>
+        <ErrorMessage message={error} />
+        {!editing && <ValidatedInput id="employee-email" label="Email" name="email" type="email" required autoComplete="off"
+          validate={emailError} error={errors.email} onValidation={email => setErrors(current => ({...current, email}))} />}
+        <div className="field">
+          <label htmlFor="employee-role">Роль</label>
+          <Select id="employee-role" name="role" defaultValue={editing?.role ?? 'seller'} options={staffRoles}
+            error={errors.role}
+            onValueChange={value => setErrors(current => ({...current, role: validateRole(value)}))}
+            onBlur={form => setErrors(current => ({...current, role: validateRole(form ? new FormData(form).get('role') : null)}))} />
+          <FieldError id="employee-role-error" message={errors.role} />
+        </div>
+        <ValidatedInput id="employee-password" label={editing ? 'Новый пароль (необязательно)' : 'Пароль'}
+          name="password" type="password" required={!editing} autoComplete="new-password" title={passwordHelp}
+          validate={input => passwordError(input.value, editing ? 'optional' : 'required')}
+          error={errors.password} onValidation={password => setErrors(current => ({...current, password}))} />
+        {editing && <label className="check"><input name="active" type="checkbox" defaultChecked={editing.active} /> Доступ разрешён</label>}
+        <div className="actions">
+          <Button type="submit" disabled={busy}>Сохранить</Button>
+          <Button variant="outline" disabled={busy} onClick={dismiss}>Отмена</Button>
+        </div>
+      </form>
+    </Dialog>}
     <div className="table-scroll"><table>
       <thead>{table.getHeaderGroups().map(group => <tr key={group.id}>{group.headers.map(header =>
         <th key={header.id} scope="col">{flexRender(header.column.columnDef.header, header.getContext())}</th>)}</tr>)}</thead>
@@ -263,7 +288,21 @@ function Staff({request}: {request: typeof api}) {
 }
 
 function Workspace({user, onSessionEnd}: {user: User; onSessionEnd: () => void}) {
-  const [page, setPage] = useState('shop')
+  const [route, setRoute] = useState(() => location.hash.slice(1))
+  useEffect(() => {
+    const update = () => setRoute(location.hash.slice(1))
+    window.addEventListener('hashchange', update)
+    return () => window.removeEventListener('hashchange', update)
+  }, [])
+  const [section, subpage] = route.split('/')
+  const page = section === 'staff' && user.role === 'superadmin' ? 'staff'
+    : section === 'categories' && user.role !== 'seller' ? 'categories'
+    : Object.hasOwn(stockPages, section) && (section !== 'receipts' || user.role !== 'seller') ? section as StockPage
+    : 'shop'
+  function setPage(value: string, replace = false) {
+    if (replace) location.replace('#' + value)
+    else location.hash = value
+  }
   const [error, setError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
   const [request] = useState<typeof api>(() => async <T,>(...args: Parameters<typeof api>): Promise<T> => {
@@ -290,12 +329,19 @@ function Workspace({user, onSessionEnd}: {user: User; onSessionEnd: () => void})
     <header className="top"><Brand /><div className="identity"><span>{user.email}<small>{names[user.role]}</small></span>
       <Button variant="outline" onClick={logout} disabled={loggingOut}>Выйти</Button></div></header>
     <main className="workspace">
-      <nav aria-label="Настройки"><p>Настройки</p>
+      <nav aria-label="Разделы приложения"><p>Настройки</p>
         <Button variant={page === 'shop' ? 'primary' : 'outline'} aria-current={page === 'shop' ? 'page' : undefined} onClick={() => setPage('shop')}>Магазин</Button>
         {user.role === 'superadmin' && <Button variant={page === 'staff' ? 'primary' : 'outline'} aria-current={page === 'staff' ? 'page' : undefined} onClick={() => setPage('staff')}>Пользователи</Button>}
+        {user.role !== 'seller' && <Button variant={page === 'categories' ? 'primary' : 'outline'} aria-current={page === 'categories' ? 'page' : undefined} onClick={() => setPage('categories')}>Категории товаров</Button>}
+        <p>Склад</p>
+        {(Object.keys(stockPages) as StockPage[]).filter(key => key !== 'receipts' || user.role !== 'seller').map(key =>
+          <Button key={key} variant={page === key ? 'primary' : 'outline'} aria-current={page === key ? 'page' : undefined} onClick={() => setPage(key)}>{stockPages[key]}</Button>
+        )}
       </nav>
       <div><ErrorMessage message={error} />
-        {page === 'staff' && user.role === 'superadmin' ? <Staff request={request} /> : <Shop request={request} editable={user.role !== 'seller'} />}
+        {page === 'staff' ? <Staff request={request} /> : page === 'categories' ? <Categories request={request} /> : page === 'shop'
+          ? <Shop request={request} editable={user.role !== 'seller'} />
+          : <Stock key={page} page={page} request={request} admin={user.role !== 'seller'} draftRoute={page === 'receipts' ? subpage : undefined} navigate={setPage} />}
       </div>
     </main>
   </>
@@ -313,7 +359,7 @@ function App() {
   let content: ReactNode = <main className="login"><Brand /><p role="status">Загрузка…</p></main>
   if (error) content = <main className="login"><Brand /><ErrorMessage message={error} /><Button onClick={() => location.reload()}>Повторить</Button></main>
   else if (user === null) content = <Login onLogin={setUser} />
-  else if (user) content = <Workspace user={user} onSessionEnd={() => setUser(null)} />
+  else if (user) content = <ToastProvider><Workspace user={user} onSessionEnd={() => setUser(null)} /></ToastProvider>
   return content
 }
 
