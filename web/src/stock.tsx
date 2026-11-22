@@ -74,9 +74,10 @@ export function Stock({page, request, admin, draftRoute, navigate}: {
       page === 'receipts' ? request<Receipt[]>('receipts') : [],
       page === 'batches' ? request<Batch[]>('batches') : [],
       page === 'movements' ? request<Movement[]>('movements') : [],
-      request<{markup: string; timezone: string}>('shop'),
-    ]).then(([products, categories, receipts, batches, movements, settings]) => {
-      if (current) setData({products, categories, receipts, batches, movements, ...settings})
+      page === 'receipts' ? request<{markup: string; timezone: string}>('shop') : undefined,
+      page === 'movements' ? request<{timezone: string}>('stock/timezone') : undefined,
+    ]).then(([products, categories, receipts, batches, movements, settings, stockTime]) => {
+      if (current) setData({products, categories, receipts, batches, movements, markup: settings?.markup ?? '0', timezone: settings?.timezone ?? stockTime?.timezone ?? 'UTC'})
     }).catch(e => { if (current) setError(e.message) })
     return () => { current = false }
   }, [page, admin, request, revision])
@@ -213,7 +214,7 @@ export function Stock({page, request, admin, draftRoute, navigate}: {
     </>}
     {data && page === 'receipts' && draftRoute && <>
       {!drafting && <p role="alert">Черновик недоступен для редактирования.</p>}
-      {!drafting && <a href="#receipts">К накладным</a>}
+      {!drafting && <a href="/receipts">К накладным</a>}
       {editor && <form onSubmit={saveDraft} className="stack">
         <fieldset disabled={busy} className="stack">
           <div className="stock-fields">

@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test'
 import { test } from './test'
 import { signIn } from './session'
 
-const nav = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', {name, exact: true}).click()
+const nav = (page: Page, name: string) => page.getByRole('navigation').getByRole('link', {name, exact: true}).click()
 const button = (page: Page, name: string) => page.getByRole('button', {name, exact: true})
 const row = (page: Page, name: string) => page.getByRole('row').filter({has: page.getByRole('cell', {name, exact: true})})
 const field = (page: Page, name: string) => page.getByLabel(name, {exact: true})
@@ -30,7 +30,7 @@ async function addProduct(page: Page, name: string, category: string) {
 async function startReceipt(page: Page, reference: string, date: string) {
   await nav(page, 'Накладные')
   await button(page, 'Новая накладная').click()
-  await expect(page).toHaveURL(/#receipts\/new$/)
+  await expect(page).toHaveURL(/\/receipts\/new$/)
   await expect(page.getByRole('heading', {name: 'Новая накладная', exact: true})).toBeVisible()
   await expect(page.getByRole('table')).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -107,7 +107,7 @@ test('накладная с двумя строками, сохранённая 
 
     await nav(page, 'Накладные')
     await button(page, 'Новая накладная').click()
-    await expect(page).toHaveURL(/#receipts\/new$/)
+    await expect(page).toHaveURL(/\/receipts\/new$/)
     await page.goBack()
     await expect(page.getByRole('heading', {name: 'Накладные', exact: true})).toBeVisible()
 
@@ -133,7 +133,7 @@ test('накладная с двумя строками, сохранённая 
     await row(page, reference).getByRole('button', {name: 'Открыть'}).click()
     await expect(row(page, flower)).toContainText('750 ₸')
     await button(page, 'Редактировать черновик').click()
-    await expect(page).toHaveURL(/#receipts\/\d+$/)
+    await expect(page).toHaveURL(/\/receipts\/\d+$/)
     await expect(page.getByRole('heading', {name: 'Редактирование черновика'})).toBeVisible()
     await page.reload()
     await expect(field(page, 'Номер накладной')).toHaveValue(reference)
@@ -198,11 +198,22 @@ test('продавец списывает партию с фото и недос
   expect((await page.request.post('/api/users', {headers: origin(page), data: {email, password, role: 'seller'}})).status()).toBe(201)
   await button(page, 'Выйти').click()
   await signIn(page, {email, password})
-  await expect(button(page, 'Категории товаров')).toHaveCount(0)
+  await expect(page).toHaveURL(/\/products$/)
+  const navigation = page.getByRole('navigation')
+  await expect(navigation.getByText('Настройки', {exact: true})).toHaveCount(0)
+  await expect(navigation.getByRole('link', {name: 'Магазин'})).toHaveCount(0)
+  await expect(navigation.getByRole('link', {name: 'Пользователи'})).toHaveCount(0)
+  await expect(navigation.getByRole('link', {name: 'Категории товаров'})).toHaveCount(0)
+  expect((await page.request.get('/api/shop')).status()).toBe(403)
+  for (const path of ['/shop', '/categories', '/staff']) {
+    await page.goto(path)
+    await expect(page).toHaveURL(/\/products$/)
+    await expect(page.getByRole('heading', {name: 'Каталог'})).toBeVisible()
+  }
   expect((await page.request.post('/api/categories', {headers: origin(page), data: {name: 'Закрытая категория'}})).status()).toBe(403)
   expect((await page.request.put('/api/categories/flower', {headers: origin(page), data: {name: 'Закрытая категория'}})).status()).toBe(403)
   expect((await page.request.delete('/api/categories/flower?target=other', {headers: origin(page)})).status()).toBe(403)
-  await expect(button(page, 'Накладные')).toHaveCount(0)
+  await expect(navigation.getByRole('link', {name: 'Накладные'})).toHaveCount(0)
   expect((await page.request.get('/api/receipts')).status()).toBe(403)
   expect((await page.request.put(`/api/products/${productID}`, {headers: origin(page), data: {name: flower, category: 'other'}})).status()).toBe(403)
 
@@ -397,4 +408,15 @@ test('наценка из карточки товара применяется �
   await startReceipt(page, flower + '-3', '2026-11-16')
   const next = await fillLine(page, 1, flower, '1', '400')
   await expect(next.getByLabel('Наценка, %')).toHaveValue(settings.markup)
+})
+
+test('прямая ссылка на накладную сохраняется при входе и перезагрузке', async ({page}) => {
+  await signIn(page, undefined, '/receipts/new')
+  await expect(page).toHaveURL(/\/receipts\/new$/)
+  await expect(page.getByRole('heading', {name: 'Новая накладная'})).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('Номер накладной')).toBeVisible()
+  await page.goto('/#receipts/new')
+  await expect(page).toHaveURL(/\/receipts\/new$/)
+  expect((await page.request.get('/assets/missing-file.js')).status()).toBe(404)
 })

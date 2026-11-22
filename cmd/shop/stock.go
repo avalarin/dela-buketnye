@@ -31,7 +31,17 @@ func validMarkup(value string) bool {
 	return err == nil && markup >= -100 && markup <= 10000
 }
 
+func (s *server) stockTimezone(w http.ResponseWriter, r *http.Request, _ user) {
+	var timezone string
+	if err := s.db.QueryRowContext(r.Context(), "SELECT timezone FROM shop WHERE singleton").Scan(&timezone); err != nil {
+		internal(w, err)
+		return
+	}
+	reply(w, 200, map[string]string{"timezone": timezone})
+}
+
 func (s *server) stockRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/stock/timezone", s.authorize("", s.stockTimezone))
 	mux.HandleFunc("GET /api/products", s.authorize("", s.products))
 	mux.HandleFunc("POST /api/products", s.authorize("admin", s.saveProduct))
 	mux.HandleFunc("PUT /api/products/{id}", s.authorize("admin", s.saveProduct))
