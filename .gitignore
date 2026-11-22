@@ -1,0 +1,7 @@
+.DS_Store
+.secrets/
+web/node_modules/
+web/dist/
+web/playwright-report/
+web/test-results/
+/test-report/

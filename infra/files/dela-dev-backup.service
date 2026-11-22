@@ -1,0 +1,9 @@
+[Unit]
+Description=Back up Dela Buketnye development data to the configured Restic repository
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/dela-dev-backup
+TimeoutStartSec=1800

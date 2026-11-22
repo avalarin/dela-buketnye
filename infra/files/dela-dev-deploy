@@ -1,0 +1,45 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+[[ $# == 1 && $1 =~ ^sha256:[0-9a-f]{64}$ ]] || exit 2
+cd /opt/dela-buketnye
+exec 9>dev.lock
+flock -w 900 9
+export APP_IMAGE="127.0.0.1:5000/dela-buketnye@$1"
+previous=$(cat active-image 2>/dev/null || true)
+check() {
+  local domain
+  domain=$(sed -n 's/^DEV_DOMAIN=//p' .env)
+  for attempt in {1..18}; do
+    if curl -fsS --max-time 4 --resolve "$domain:443:127.0.0.1" "https://$domain/healthz"; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+record() {
+  printf '%s previous=%s requested=%s result=%s\n' "$(date -u +%FT%TZ)" "${previous:-none}" "$1" "$2" >> releases.log
+}
+requested=$APP_IMAGE
+if ! docker compose pull app || ! docker compose run --rm --no-deps migrate; then
+  record "$requested" migration_or_pull_failed
+  exit 1
+fi
+if docker compose up -d --no-deps app && check; then
+  printf '%s\n' "$APP_IMAGE" > active-image.new
+  mv active-image.new active-image
+  record "$requested" ok
+  exit 0
+fi
+if [[ -n $previous ]]; then
+  export APP_IMAGE=$previous
+  if docker compose up -d --no-deps app && check; then
+    record "$requested" rolled_back
+    exit 1
+  fi
+else
+  docker compose stop app
+fi
+record "$requested" unhealthy
+exit 1

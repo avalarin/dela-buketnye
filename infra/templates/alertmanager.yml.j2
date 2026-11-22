@@ -1,0 +1,23 @@
+route:
+  receiver: {{ 'telegram' if telegram_chat_id | length > 0 else 'local' }}
+  group_by: [alertname, environment]
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 4h
+receivers:
+  - name: local
+{% if telegram_chat_id | length > 0 %}
+  - name: telegram
+    telegram_configs:
+      - bot_token_file: /etc/alertmanager/telegram.token
+        chat_id: {{ telegram_chat_id | int }}
+        send_resolved: true
+        parse_mode: ""
+{% raw %}
+        message: |
+          [{{ .CommonLabels.environment }}] {{ if eq .Status "firing" }}Сбой{{ else }}Восстановление{{ end }}
+          {{ range .Alerts }}{{ .Annotations.summary }} ({{ .StartsAt.Format "2006-01-02 15:04 UTC" }})
+          {{ .GeneratorURL }}
+          {{ end }}
+{% endraw %}
+{% endif %}

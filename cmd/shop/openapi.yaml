@@ -1,0 +1,175 @@
+openapi: 3.1.0
+info:
+  title: Дела Букетные
+  version: 1.0.0
+servers:
+  - url: /
+security:
+  - session: []
+paths:
+  /api/login:
+    post:
+      summary: Вход по email и паролю
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string, format: password}
+      responses:
+        '200':
+          description: Сеанс открыт
+          headers:
+            Set-Cookie: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/logout:
+    post:
+      summary: Завершить текущий сеанс
+      security: []
+      responses:
+        '204': {description: Сеанс завершён}
+  /api/me:
+    get:
+      summary: Получить текущего пользователя
+      responses:
+        '200':
+          description: Текущий пользователь
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/users:
+    get:
+      summary: Список пользователей для суперадминистратора
+      responses:
+        '200':
+          description: Пользователи
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/User'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      summary: Добавить сотрудника
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, role]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string, format: password}
+                role: {$ref: '#/components/schemas/StaffRole'}
+      responses:
+        '201':
+          description: Сотрудник добавлен
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Email уже используется}
+  /api/users/{id}:
+    patch:
+      summary: Изменить роль, пароль или статус сотрудника
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                password: {type: string, format: password}
+                role: {$ref: '#/components/schemas/StaffRole'}
+                active: {type: boolean}
+      responses:
+        '200':
+          description: Сотрудник обновлён
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Изменяемый сотрудник не найден}
+  /api/shop:
+    get:
+      summary: Прочитать настройки магазина
+      responses:
+        '200': {$ref: '#/components/responses/Settings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      summary: Сохранить часовой пояс от имени администратора или суперадминистратора
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [timezone]
+              properties:
+                timezone: {type: string, example: Asia/Almaty}
+      responses:
+        '200': {$ref: '#/components/responses/Settings'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: __Host-session}
+  schemas:
+    StaffRole: {type: string, enum: [admin, seller]}
+    User:
+      type: object
+      required: [id, email, role, active]
+      properties:
+        id: {type: integer}
+        email: {type: string, format: email}
+        role: {type: string, enum: [superadmin, admin, seller]}
+        active: {type: boolean}
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string}
+  responses:
+    Settings:
+      description: Настройки магазина
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [timezone, currency]
+            properties:
+              timezone: {type: string}
+              currency: {type: string, const: KZT}
+    Unauthorized:
+      description: Неверные данные входа или отсутствующий сеанс
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Forbidden:
+      description: Недостаточно прав или недопустимый Origin
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Invalid:
+      description: Ошибка проверки данных
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}

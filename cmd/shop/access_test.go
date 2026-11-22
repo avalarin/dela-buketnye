@@ -1,0 +1,183 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+
+	"dela-buketnye/migrations"
+	"github.com/pressly/goose/v3"
+)
+
+func TestAccessLifecycle(t *testing.T) {
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("set TEST_DATABASE_URL to an empty disposable PostgreSQL database")
+	}
+	db, err := sql.Open("pgx", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	goose.SetBaseFS(migrations.Files)
+	if err := goose.SetDialect("postgres"); err != nil {
+		t.Fatal(err)
+	}
+	if err := goose.UpTo(db, ".", 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := goose.Up(db, "."); err != nil {
+		t.Fatal(err)
+	}
+	if err := goose.Up(db, "."); err != nil {
+		t.Fatal(err)
+	}
+	s := &server{db: db, origin: "https://test.example"}
+	handler := s.routes()
+	request := func(method, path string, input any, session *http.Cookie, origin string) *httptest.ResponseRecorder {
+		body, _ := json.Marshal(input)
+		r := httptest.NewRequest(method, path, bytes.NewReader(body))
+		r.Header.Set("Origin", origin)
+		if session != nil {
+			r.AddCookie(session)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w
+	}
+	call := func(method, path string, input any, session *http.Cookie, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		w := request(method, path, input, session, s.origin)
+		if w.Code != status {
+			t.Fatalf("%s %s: got %d, want %d: %s", method, path, w.Code, status, w.Body)
+		}
+		return w
+	}
+
+	owner := credentials{Email: "owner@example.test", Password: "owner-test-password"}
+	call("GET", "/api/setup", nil, nil, 404)
+	call("POST", "/api/setup", owner, nil, 405)
+	call("POST", "/api/login", owner, nil, 401)
+	if err := resetSuperadmin(context.Background(), db, owner.Email, strings.NewReader("short")); err == nil {
+		t.Fatal("short password accepted")
+	}
+	if err := resetSuperadmin(context.Background(), db, owner.Email, strings.NewReader(owner.Password)); err != nil {
+		t.Fatal(err)
+	}
+	oldSession := call("POST", "/api/login", owner, nil, 200).Result().Cookies()[0]
+	var initial user
+	readOwner := call("GET", "/api/me", nil, oldSession, 200)
+	if err := json.Unmarshal(readOwner.Body.Bytes(), &initial); err != nil {
+		t.Fatal(err)
+	}
+	replacementOwner := credentials{Email: "new-owner@example.test", Password: "new-owner-password"}
+	if err := resetSuperadmin(context.Background(), db, replacementOwner.Email, strings.NewReader(replacementOwner.Password)); err != nil {
+		t.Fatal(err)
+	}
+	call("GET", "/api/me", nil, oldSession, 401)
+	call("POST", "/api/login", owner, nil, 401)
+	rootLogin := call("POST", "/api/login", replacementOwner, nil, 200)
+	var current user
+	if err := json.Unmarshal(rootLogin.Body.Bytes(), &current); err != nil || current.ID != initial.ID || current.Role != "superadmin" {
+		t.Fatalf("expected same superadmin ID: initial=%+v current=%+v err=%v", initial, current, err)
+	}
+	root := rootLogin.Result().Cookies()[0]
+	if !root.Secure || !root.HttpOnly || root.SameSite != http.SameSiteStrictMode {
+		t.Fatalf("insecure cookie: %+v", root)
+	}
+	if w := request("POST", "/api/logout", nil, root, "https://other.example"); w.Code != 403 {
+		t.Fatalf("foreign origin returned %d", w.Code)
+	}
+
+	employee := credentials{Email: "seller@example.test", Password: "employee-test-password", Role: "seller"}
+	call("POST", "/api/users", employee, root, 201)
+	call("POST", "/api/users", employee, root, 409)
+	if err := resetSuperadmin(context.Background(), db, employee.Email, strings.NewReader("test-owner-password")); err == nil {
+		t.Fatal("reset accepted an email assigned to a staff account")
+	}
+	call("GET", "/api/me", nil, root, 200)
+	employee.Role = ""
+	staff := call("POST", "/api/login", employee, nil, 200).Result().Cookies()[0]
+	call("GET", "/api/users", nil, staff, 403)
+	call("PUT", "/api/shop", map[string]string{"timezone": "Asia/Aqtau"}, staff, 403)
+	var id int
+	if err := db.QueryRow("SELECT id FROM users WHERE email=$1", employee.Email).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/users/" + strconv.Itoa(id)
+	unauthorizedCreate := credentials{Email: "forbidden@example.test", Password: "test-password", Role: "seller"}
+	disable := map[string]bool{"active": false}
+	call("POST", "/api/users", unauthorizedCreate, staff, 403)
+	call("PATCH", path, disable, staff, 403)
+	call("PATCH", path, map[string]string{"role": "admin"}, root, 200)
+	call("GET", "/api/users", nil, staff, 403)
+	call("POST", "/api/users", unauthorizedCreate, staff, 403)
+	call("PATCH", path, disable, staff, 403)
+	call("GET", "/api/me", nil, staff, 200)
+	// Creating the same email as superadmin also proves the denied requests inserted nothing.
+	call("POST", "/api/users", unauthorizedCreate, root, 201)
+	ownerPath := "/api/users/" + strconv.FormatInt(current.ID, 10)
+	call("PATCH", ownerPath, map[string]any{"role": "seller", "active": false, "password": "test-password"}, root, 404)
+	call("GET", "/api/me", nil, root, 200)
+	call("PUT", "/api/shop", map[string]string{"timezone": "Local"}, staff, 400)
+	call("PUT", "/api/shop", map[string]string{"timezone": "Asia/Aqtau"}, staff, 200)
+	read := call("GET", "/api/shop", nil, root, 200)
+	var settings shopSettings
+	if err := json.Unmarshal(read.Body.Bytes(), &settings); err != nil || settings != (shopSettings{"Asia/Aqtau", "KZT"}) {
+		t.Fatalf("stored settings=%+v, err=%v", settings, err)
+	}
+	call("PATCH", path, map[string]string{"password": "replacement-password"}, root, 200)
+	call("GET", "/api/me", nil, staff, 401)
+	call("POST", "/api/login", employee, nil, 401)
+	employee.Password = "replacement-password"
+	staff = call("POST", "/api/login", employee, nil, 200).Result().Cookies()[0]
+	call("POST", "/api/logout", nil, staff, 204)
+	call("GET", "/api/me", nil, staff, 401)
+	staff = call("POST", "/api/login", employee, nil, 200).Result().Cookies()[0]
+	call("PATCH", path, map[string]bool{"active": false}, root, 200)
+	call("GET", "/api/me", nil, staff, 401)
+	call("POST", "/api/login", employee, nil, 401)
+
+	for _, boundary := range []struct {
+		length int
+		valid  bool
+	}{{5, false}, {6, true}, {72, true}, {73, false}} {
+		length := strconv.Itoa(boundary.length)
+		account := credentials{
+			Email: "password-" + length + "@example.test", Role: "seller",
+			Password: strings.Repeat("🌷", boundary.length),
+		}
+		if !boundary.valid {
+			call("POST", "/api/users", account, root, 400)
+			continue
+		}
+		call("POST", "/api/users", account, root, 201)
+		account.Role = ""
+		call("POST", "/api/login", account, nil, 200)
+	}
+	editAccount := credentials{Email: unauthorizedCreate.Email, Password: unauthorizedCreate.Password}
+	editRow := call("POST", "/api/login", editAccount, nil, 200)
+	var editable user
+	if err := json.Unmarshal(editRow.Body.Bytes(), &editable); err != nil {
+		t.Fatal(err)
+	}
+	editPath := "/api/users/" + strconv.FormatInt(editable.ID, 10)
+	for _, length := range []int{5, 6, 72, 73} {
+		password := strings.Repeat("🌹", length)
+		if length == 5 || length == 73 {
+			call("PATCH", editPath, map[string]string{"password": password}, root, 400)
+			call("POST", "/api/login", editAccount, nil, 200)
+			continue
+		}
+		call("PATCH", editPath, map[string]string{"password": password}, root, 200)
+		editAccount.Password = password
+		call("POST", "/api/login", editAccount, nil, 200)
+	}
+}

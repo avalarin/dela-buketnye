@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+command=${SSH_ORIGINAL_COMMAND:-}
+digest=${command#deploy }
+case "${SSH_ORIGINAL_COMMAND:-}" in
+  "deploy "*)
+    printf '%s\n' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$'
+    exec sudo -n /usr/local/sbin/dela-dev-deploy "$digest"
+    ;;
+  *) exit 1 ;;
+esac

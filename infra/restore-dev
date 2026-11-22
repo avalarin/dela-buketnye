@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $# == 1 && -s "$1/dev.dump" && -s "$1/dev-files.tar" ]] || {
+  echo "Usage: $0 directory-with-dev.dump-and-dev-files.tar" >&2
+  exit 2
+}
+archive=$(cd "$1" && pwd)
+container=$(docker run -d --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17)
+trap 'docker rm -fv "$container" >/dev/null' EXIT
+for i in {1..45}; do
+  if docker exec "$container" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+docker exec "$container" pg_isready -h 127.0.0.1 -U postgres
+docker exec -i "$container" pg_restore -U postgres -d postgres --exit-on-error --no-privileges --no-owner < "$archive/dev.dump"
+docker exec -i "$container" sh -ec 'mkdir /tmp/restore && tar -xf - -C /tmp/restore && find /tmp/restore/dev-files -type f -exec sha256sum {} +' < "$archive/dev-files.tar"
+docker exec "$container" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c \
+  "SELECT role,count(*) FROM dev.users GROUP BY role ORDER BY role; SELECT timezone FROM dev.shop; SELECT count(*) AS sessions FROM dev.sessions;"
+if [[ ${RESTORE_KEEP:-0} == 1 ]]; then
+  trap - EXIT
+  printf 'Disposable container: %s\n' "$container"
+fi

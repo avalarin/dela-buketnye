@@ -1,0 +1,291 @@
+---
+- name: Configure the shop development host
+  hosts: all
+  become: true
+  vars:
+    root: /opt/dela-buketnye
+  tasks:
+    - name: Install host packages
+      ansible.builtin.apt:
+        name: [ca-certificates, curl, nginx, certbot, restic]
+        cache_valid_time: 3600
+        update_cache: true
+    - name: Create apt keyring directory
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+    - name: Download Docker apt signing key
+      ansible.builtin.get_url:
+        url: https://download.docker.com/linux/debian/gpg
+        dest: /etc/apt/keyrings/docker.asc
+        mode: "0644"
+    - name: Configure the Docker Debian repository
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/dela-docker.sources
+        mode: "0644"
+        content: |
+          Types: deb
+          URIs: https://download.docker.com/linux/debian
+          Suites: {{ ansible_facts.distribution_release }}
+          Components: stable
+          Signed-By: /etc/apt/keyrings/docker.asc
+      register: docker_repo
+    - name: Install Docker with Compose and Buildx
+      ansible.builtin.apt:
+        name: [docker-ce, docker-ce-cli, containerd.io, docker-buildx-plugin, docker-compose-plugin]
+        update_cache: "{{ docker_repo.changed }}"
+    - name: Enable host services
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop: [docker, nginx, certbot.timer]
+    - name: Create application directory
+      ansible.builtin.file:
+        path: "{{ root }}"
+        state: directory
+        mode: "0700"
+    - name: Create data directories
+      ansible.builtin.file:
+        path: "{{ root }}/{{ item }}"
+        state: directory
+        owner: "10001"
+        group: "10001"
+        mode: "0700"
+      loop: [dev-files, alertmanager-data]
+    - name: Create ACME webroot
+      ansible.builtin.file:
+        path: /var/www/dela-acme
+        state: directory
+        mode: "0755"
+    - name: Install service configuration
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "{{ root }}/{{ item }}"
+        mode: "0644"
+      loop: [compose.yml, init-db.sql, prometheus.yml, rules.yml]
+      register: service_config
+    - name: Configure PostgreSQL secrets
+      ansible.builtin.copy:
+        dest: "{{ root }}/db.env"
+        mode: "0600"
+        content: |
+          POSTGRES_DB=shop
+          POSTGRES_PASSWORD={{ db_password }}
+          DEV_APP_PASSWORD={{ app_password }}
+          DEV_MIGRATION_PASSWORD={{ migration_password }}
+      no_log: true
+    - name: Configure app secrets
+      ansible.builtin.copy:
+        dest: "{{ root }}/app.env"
+        mode: "0600"
+        content: |
+          DATABASE_URL=postgres://dev_app:{{ app_password }}@db/shop?sslmode=disable&search_path=dev
+          PUBLIC_ORIGIN=https://{{ dev_domain }}
+      no_log: true
+    - name: Configure migration secrets
+      ansible.builtin.copy:
+        dest: "{{ root }}/migrate.env"
+        mode: "0600"
+        content: |
+          DATABASE_URL=postgres://dev_migrate:{{ migration_password }}@db/shop?sslmode=disable&search_path=dev
+      no_log: true
+    - name: Configure Compose interpolation
+      ansible.builtin.copy:
+        dest: "{{ root }}/.env"
+        mode: "0600"
+        content: "DEV_DOMAIN={{ dev_domain }}\n"
+    - name: Configure Telegram token
+      ansible.builtin.copy:
+        dest: "{{ root }}/telegram.token"
+        owner: "10001"
+        group: "10001"
+        mode: "0400"
+        content: "{{ telegram_bot_token }}\n"
+      no_log: true
+      register: token_file
+    - name: Configure Alertmanager routing
+      ansible.builtin.template:
+        src: alertmanager.yml.j2
+        dest: "{{ root }}/alertmanager.yml"
+        mode: "0644"
+      register: alert_config
+    - name: Start shared and dev monitoring services
+      ansible.builtin.command: docker compose up -d --wait registry db prometheus alertmanager disk
+      args:
+        chdir: "{{ root }}"
+      register: compose_up
+      changed_when: "'Started' in compose_up.stderr or 'Created' in compose_up.stderr"
+    - name: Remount updated monitoring configuration
+      ansible.builtin.command: docker compose up -d --no-deps --force-recreate --wait prometheus alertmanager
+      args:
+        chdir: "{{ root }}"
+      when: service_config.changed or token_file.changed or alert_config.changed
+    - name: Validate monitoring configuration
+      ansible.builtin.command: "{{ item }}"
+      args:
+        chdir: "{{ root }}"
+      changed_when: false
+      loop:
+        - docker compose exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
+        - docker compose exec -T alertmanager amtool check-config /etc/alertmanager/alertmanager.yml
+    - name: Configure schemas and PostgreSQL roles
+      ansible.builtin.shell: docker compose exec -T db psql -X -U postgres -d shop < init-db.sql
+      args:
+        chdir: "{{ root }}"
+      changed_when: false
+    - name: Install PostgreSQL backup and dev deployment programs
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "/usr/local/sbin/{{ item }}"
+        mode: "0755"
+      loop: [dela-dev-deploy, dela-dev-ssh, dela-dev-backup, dela-cert-renew]
+    - name: Install the superadmin reset script
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../script/reset-superadmin.sh"
+        dest: /usr/local/sbin/reset-superadmin.sh
+        mode: "0755"
+    - name: Set up dev deployment user
+      ansible.builtin.user:
+        name: dela-deploy
+        password: "*"
+        shell: /bin/sh
+        create_home: true
+    - name: Create SSH directory for deploy user
+      ansible.builtin.file:
+        path: /home/dela-deploy/.ssh
+        state: directory
+        owner: dela-deploy
+        group: dela-deploy
+        mode: "0700"
+    - name: Install dev deploy key with limited forwarding
+      ansible.builtin.copy:
+        dest: /home/dela-deploy/.ssh/authorized_keys
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          restrict,port-forwarding,permitopen="127.0.0.1:5000",command="/usr/local/sbin/dela-dev-ssh" {{ deploy_public_key }}
+    - name: Limit the deploy SSH account to local TCP forwarding
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/80-dela-deploy.conf
+        mode: "0644"
+        content: |
+          Match User dela-deploy
+            AllowTcpForwarding local
+            AllowStreamLocalForwarding no
+            PasswordAuthentication no
+            KbdInteractiveAuthentication no
+            PermitTunnel no
+            PermitUserRC no
+          Match all
+      register: sshd_config
+    - name: Validate SSH configuration
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
+    - name: Reload SSH configuration
+      ansible.builtin.systemd:
+        name: ssh
+        state: reloaded
+      when: sshd_config.changed
+    - name: Allow the deploy account to invoke the dev release program
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/dela-dev
+        mode: "0440"
+        validate: /usr/sbin/visudo -cf %s
+        content: |
+          dela-deploy ALL=(root) NOPASSWD: /usr/local/sbin/dela-dev-deploy
+    - name: Set HTTP Basic Auth credentials
+      ansible.builtin.copy:
+        dest: /etc/nginx/dela-dev.htpasswd
+        group: www-data
+        mode: "0640"
+        content: "{{ gate_user }}:{{ gate_hash }}\n"
+      no_log: true
+    - name: Check whether a certificate exists
+      ansible.builtin.stat:
+        path: "/etc/letsencrypt/live/{{ dev_domain }}/fullchain.pem"
+      register: certificate
+    - name: Install dev virtual host
+      ansible.builtin.template:
+        src: nginx.conf.j2
+        dest: /etc/nginx/conf.d/dela-dev.conf
+        mode: "0644"
+      vars:
+        dela_tls: "{{ certificate.stat.exists }}"
+    - name: Check and reload initial Nginx config
+      ansible.builtin.shell: nginx -t && systemctl reload nginx
+      changed_when: true
+    - name: Obtain Let's Encrypt certificate
+      ansible.builtin.command:
+        argv: "{{ ['certbot', 'certonly', '--webroot', '-w', '/var/www/dela-acme', '--cert-name', dev_domain, '-d', dev_domain, '--non-interactive', '--agree-tos'] + (['--email', certbot_email] if certbot_email else ['--register-unsafely-without-email']) }}"
+      when: not certificate.stat.exists
+    - name: Install HTTPS virtual host
+      ansible.builtin.template:
+        src: nginx.conf.j2
+        dest: /etc/nginx/conf.d/dela-dev.conf
+        mode: "0644"
+      vars:
+        dela_tls: true
+    - name: Check and reload HTTPS config
+      ansible.builtin.shell: nginx -t && systemctl reload nginx
+      changed_when: true
+    - name: Install certificate renewal reload hook
+      ansible.builtin.file:
+        src: /usr/local/sbin/dela-cert-renew
+        path: /etc/letsencrypt/renewal-hooks/deploy/dela-nginx
+        state: link
+    - name: Install backup service and timer
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        mode: "0644"
+      loop: [dela-dev-backup.service, dela-dev-backup.timer]
+    - name: Configure backup repository
+      when: backup_repository | length > 0
+      no_log: true
+      block:
+        - name: Install backup environment
+          ansible.builtin.copy:
+            dest: "{{ root }}/backup.env"
+            mode: "0600"
+            content: |
+              RESTIC_REPOSITORY={{ backup_repository }}
+              RESTIC_PASSWORD={{ backup_password }}
+        - name: Create the local backup directory
+          ansible.builtin.file:
+            path: "{{ backup_repository }}"
+            state: directory
+            mode: "0700"
+          when: backup_repository is not match('^sftp:')
+        - name: Install restricted key for backup target
+          when: backup_repository is match('^sftp:')
+          ansible.builtin.copy:
+            dest: "{{ root }}/backup.key"
+            mode: "0600"
+            content: "{{ backup_ssh_private_key }}\n"
+        - name: Pin backup server host key
+          when: backup_repository is match('^sftp:')
+          ansible.builtin.copy:
+            dest: "{{ root }}/backup.known_hosts"
+            mode: "0600"
+            content: "{{ backup_known_hosts }}\n"
+        - name: Initialize local encrypted backup storage
+          ansible.builtin.command: /usr/local/sbin/dela-dev-backup --init
+          args:
+            creates: "{{ backup_repository }}/config"
+          when: backup_repository is not match('^sftp:')
+        - name: Enable daily backup
+          ansible.builtin.systemd:
+            name: dela-dev-backup.timer
+            daemon_reload: true
+            enabled: true
+            state: started
+    - name: Disable backup timer when no repository is configured
+      ansible.builtin.systemd:
+        name: dela-dev-backup.timer
+        daemon_reload: true
+        enabled: false
+        state: stopped
+      when: not backup_repository

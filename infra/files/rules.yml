@@ -1,0 +1,23 @@
+groups:
+  - name: dev
+    rules:
+      - alert: DevUnavailable
+        expr: up{job="app"} == 0 or shop_database_up == 0
+        for: 1m
+        annotations:
+          summary: Приложение или база недоступны
+      - alert: DevHTTPFailures
+        expr: increase(shop_http_errors_total[5m]) >= 5
+        for: 1m
+        annotations:
+          summary: Приложение возвращает ошибки HTTP 5xx
+      - alert: DevDiskLow
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        for: 5m
+        annotations:
+          summary: На диске осталось менее 15% места
+      - alert: DevBackupLate
+        expr: time() - shop_backup_last_success_timestamp_seconds > 90000
+        for: 10m
+        annotations:
+          summary: Нет успешной резервной копии за последние 25 часов

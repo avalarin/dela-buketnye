@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd /opt/dela-buketnye
+exec 9>dev.lock
+flock -w 900 9
+set -a
+source backup.env
+set +a
+restic_cmd=(restic)
+if [[ $RESTIC_REPOSITORY == sftp:* ]]; then
+  ssh_command='ssh -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/opt/dela-buketnye/backup.known_hosts -i /opt/dela-buketnye/backup.key'
+  restic_cmd+=(-o "sftp.command=$ssh_command -s sftp")
+fi
+if [[ ${1:-} == --init ]]; then
+  "${restic_cmd[@]}" cat config >/dev/null 2>&1 || "${restic_cmd[@]}" init
+  exit
+fi
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+docker compose exec -T db pg_dump -U postgres -d shop --format=custom --schema=dev --exclude-table-data=dev.sessions > "$work/dev.dump"
+tar -C /opt/dela-buketnye -cf "$work/dev-files.tar" dev-files
+cd "$work"
+"${restic_cmd[@]}" backup --host dela-buketnye-dev --tag dev dev.dump dev-files.tar
+"${restic_cmd[@]}" forget --host dela-buketnye-dev --tag dev --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune
+cd /opt/dela-buketnye
+docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres -d shop -c \
+  "INSERT INTO dev.operations VALUES ('backup', now()) ON CONFLICT (name) DO UPDATE SET last_success=excluded.last_success"

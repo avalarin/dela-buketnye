@@ -1,0 +1,81 @@
+services:
+  registry:
+    image: registry:3
+    restart: unless-stopped
+    ports: ["127.0.0.1:5000:5000"]
+    volumes: ["registry:/var/lib/registry"]
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    env_file: db.env
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d shop"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks: [shop]
+  app:
+    image: ${APP_IMAGE:-local/unconfigured}
+    restart: unless-stopped
+    env_file: app.env
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:8081:8080"]
+    networks: [shop, metrics]
+    volumes: ["/opt/dela-buketnye/dev-files:/data"]
+    depends_on:
+      db: {condition: service_healthy}
+  migrate:
+    image: ${APP_IMAGE:-local/unconfigured}
+    profiles: ["maintenance"]
+    env_file: migrate.env
+    command: ["migrate"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [shop]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules.yml:/etc/prometheus/rules.yml:ro
+      - prometheus:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+      - --web.external-url=https://${DEV_DOMAIN}/diagnostics/
+      - --web.route-prefix=/diagnostics/
+    ports: ["127.0.0.1:9090:9090"]
+    networks: [metrics, alerts, disk_metrics]
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    restart: unless-stopped
+    user: "10001:10001"
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./telegram.token:/etc/alertmanager/telegram.token:ro
+      - ./alertmanager-data:/alertmanager
+    networks: [alerts]
+  disk:
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    command:
+      - --path.rootfs=/host
+      - --collector.disable-defaults
+      - --collector.filesystem
+    volumes: ["/:/host:ro"]
+    networks: [disk_metrics]
+networks:
+  shop:
+    driver: bridge
+  metrics:
+  disk_metrics:
+    internal: true
+  alerts:
+volumes:
+  registry:
+  postgres:
+  prometheus:

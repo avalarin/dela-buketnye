@@ -1,0 +1,50 @@
+map $request_method $dela_dev_write_key {
+    default "";
+    POST $binary_remote_addr;
+}
+limit_req_zone $dela_dev_write_key zone=dela_dev_credentials:1m rate=10r/m;
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ dev_domain }};
+    location ^~ /.well-known/acme-challenge/ { root /var/www/dela-acme; }
+    location / { return 301 https://{{ dev_domain }}$request_uri; }
+}
+{% if dela_tls | bool %}
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name {{ dev_domain }};
+    ssl_certificate /etc/letsencrypt/live/{{ dev_domain }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ dev_domain }}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    add_header Strict-Transport-Security "max-age=86400" always;
+    client_max_body_size 16k;
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header Authorization "";
+
+    location = /api/login {
+        limit_req zone=dela_dev_credentials burst=8 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:8081;
+    }
+    location = /healthz {
+        allow 127.0.0.1;
+        allow ::1;
+        deny all;
+        proxy_pass http://127.0.0.1:8081;
+    }
+    location = /metrics { return 404; }
+    location /diagnostics/ {
+        auth_basic "Dela Buketnye Diagnostics";
+        auth_basic_user_file /etc/nginx/dela-dev.htpasswd;
+        limit_except GET { deny all; }
+        proxy_pass http://127.0.0.1:9090;
+    }
+    location / { proxy_pass http://127.0.0.1:8081; }
+}
+{% endif %}

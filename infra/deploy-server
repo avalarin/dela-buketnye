@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+umask 077
+local_dir=${CONFIG_DIR:-"$PWD/.secrets"}
+mkdir -p "$local_dir"
+chmod 700 "$local_dir"
+key="$local_dir/dev-deploy"
+if [[ ! -f "$key" ]]; then
+  ssh-keygen -q -t ed25519 -N '' -C dela-buketnye-dev -f "$key"
+fi
+CONFIG_DIR="$local_dir" python3 infra/configure.py
+
+host=${SERVER_HOST:-194.238.42.67}
+user=${SERVER_USER:-debian}
+if [[ -n ${SERVER_IDENTITY:-} ]]; then
+  set -- --private-key "$SERVER_IDENTITY"
+else
+  set --
+fi
+ANSIBLE_PIPELINING=true ANSIBLE_LOCAL_TEMP="${TMPDIR:-/tmp}/dela-ansible" ansible-playbook \
+  -i "$host," -u "$user" "$@" infra/server.yml --extra-vars "@$local_dir/server.json"
