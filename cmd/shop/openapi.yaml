@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Дела Букетные
-  version: 2.0.0
+  version: 3.0.0
 servers:
   - url: /
 security:
@@ -376,6 +376,169 @@ paths:
               schema: {type: string, format: binary}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {description: Запись не найдена}
+  /api/recipes:
+    get:
+      summary: Список рецептов
+      responses:
+        '200':
+          description: Список записей
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Recipe'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      summary: Создать рецепт (администратор)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecipeWrite'}
+      responses:
+        '200': {$ref: '#/components/responses/CommerceResult'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Запись не найдена}
+        '409': {description: Конфликт состояния или идентификатора запроса}
+  /api/recipes/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    put:
+      summary: Заменить рецепт (администратор)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecipeWrite'}
+      responses:
+        '200': {$ref: '#/components/responses/CommerceResult'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Запись не найдена}
+        '409': {description: Конфликт состояния или идентификатора запроса}
+  /api/bouquets:
+    get:
+      summary: Готовые букеты на витрине
+      responses:
+        '200':
+          description: Список записей
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Bouquet'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      summary: Собрать букет на витрину
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssemblyWrite'}
+      responses:
+        '200': {$ref: '#/components/responses/CommerceResult'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Запись не найдена}
+        '409': {description: Конфликт состояния или идентификатора запроса}
+  /api/bouquets/{id}/dismantle:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      summary: Разобрать или списать букет с витрины
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DismantleWrite'}
+      responses:
+        '200': {$ref: '#/components/responses/CommerceResult'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Запись не найдена}
+        '409': {description: Конфликт состояния или идентификатора запроса}
+  /api/sales:
+    get:
+      summary: Продажи и история изменений
+      responses:
+        '200':
+          description: Список записей
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Sale'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      summary: Провести продажу
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SaleWrite'}
+      responses:
+        '200': {$ref: '#/components/responses/CommerceResult'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Запись не найдена}
+        '409': {description: Конфликт состояния или идентификатора запроса}
+  /api/sales/{id}/payment:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      summary: Исправить способ оплаты
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PaymentWrite'}
+      responses:
+        '200': {$ref: '#/components/responses/CommerceResult'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Запись не найдена}
+        '409': {description: Конфликт состояния или идентификатора запроса}
+  /api/sales/{id}/return:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      summary: Вернуть позиции продажи
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReturnWrite'}
+      responses:
+        '200': {$ref: '#/components/responses/CommerceResult'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Запись не найдена}
+        '409': {description: Конфликт состояния или идентификатора запроса}
+  /api/sales/{id}/adjustment:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      summary: Скорректировать состав или сумму (администратор)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdjustmentWrite'}
+      responses:
+        '200': {$ref: '#/components/responses/CommerceResult'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Запись не найдена}
+        '409': {description: Конфликт состояния или идентификатора запроса}
 components:
   parameters:
     Id:
@@ -396,6 +559,215 @@ components:
             properties:
               name: {type: string, minLength: 1, maxLength: 120}
   schemas:
+    CommerceKey:
+      type: object
+      required: [request_id]
+      properties:
+        request_id: {type: string, format: uuid, description: Идентификатор для безопасного повтора запроса}
+    CommerceVersion:
+      allOf:
+        - {$ref: '#/components/schemas/CommerceKey'}
+        - type: object
+          required: [version]
+          properties:
+            version: {type: integer, minimum: 1}
+    BatchChoice:
+      type: object
+      required: [batch_id, quantity]
+      properties:
+        batch_id: {type: integer, minimum: 1}
+        quantity: {type: integer, minimum: 1, maximum: 10000}
+    Component:
+      type: object
+      required: [product_id, quantity]
+      properties:
+        product_id: {type: integer, minimum: 1}
+        quantity: {type: integer, minimum: 1, maximum: 10000}
+    AssemblyComponent:
+      allOf:
+        - {$ref: '#/components/schemas/Component'}
+        - type: object
+          properties:
+            batches: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/BatchChoice'}}
+    Allocation:
+      allOf:
+        - {$ref: '#/components/schemas/BatchChoice'}
+        - type: object
+          required: [product_id, name, cost, retail]
+          properties:
+            product_id: {type: integer}
+            name: {type: string}
+            cost: {$ref: '#/components/schemas/Money'}
+            retail: {$ref: '#/components/schemas/Money'}
+    BouquetNameAndFee:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        fee: {type: integer, minimum: 0, maximum: 10000000000, default: 0}
+    RecipeData:
+      allOf:
+        - {$ref: '#/components/schemas/BouquetNameAndFee'}
+        - type: object
+          required: [components]
+          properties:
+            components: {type: array, minItems: 1, maxItems: 40, items: {$ref: '#/components/schemas/Component'}}
+    RecipeWrite:
+      allOf:
+        - {$ref: '#/components/schemas/CommerceKey'}
+        - {$ref: '#/components/schemas/RecipeData'}
+    Recipe:
+      allOf:
+        - {$ref: '#/components/schemas/IdResult'}
+        - {$ref: '#/components/schemas/RecipeData'}
+    Assembly:
+      allOf:
+        - {$ref: '#/components/schemas/BouquetNameAndFee'}
+        - type: object
+          required: [components]
+          properties:
+            recipe_id: {type: integer, minimum: 0}
+            price: {type: [integer, 'null'], minimum: 0, maximum: 10000000000}
+            recommendation: {$ref: '#/components/schemas/Money'}
+            components: {type: array, minItems: 1, maxItems: 40, items: {$ref: '#/components/schemas/AssemblyComponent'}}
+    AssemblyWrite:
+      allOf:
+        - {$ref: '#/components/schemas/CommerceKey'}
+        - {$ref: '#/components/schemas/Assembly'}
+    Bouquet:
+      allOf:
+        - {$ref: '#/components/schemas/IdResult'}
+        - {$ref: '#/components/schemas/BouquetNameAndFee'}
+        - type: object
+          required: [recipe_id, price, cost, recommendation, components, status, author_id, created_at]
+          properties:
+            recipe_id: {type: [integer, 'null']}
+            price: {$ref: '#/components/schemas/Money'}
+            cost: {$ref: '#/components/schemas/Money'}
+            recommendation: {$ref: '#/components/schemas/Money'}
+            components: {type: array, items: {$ref: '#/components/schemas/Allocation'}}
+            status: {const: display}
+            author_id: {type: integer}
+            created_at: {type: string, format: date-time}
+    DismantleWrite:
+      allOf:
+        - {$ref: '#/components/schemas/CommerceKey'}
+        - type: object
+          required: [outcome]
+          properties:
+            outcome: {type: string, enum: [dismantle, discard]}
+            salvage: {type: array, items: {$ref: '#/components/schemas/BatchChoice'}}
+    PaymentMethod: {type: string, enum: [kaspi, card, cash]}
+    SaleChoice:
+      oneOf:
+        - {$ref: '#/components/schemas/AssemblyComponent'}
+        - type: object
+          required: [bouquet_id, quantity]
+          properties:
+            bouquet_id: {type: integer, minimum: 1}
+            quantity: {const: 1}
+        - type: object
+          required: [assembly, quantity]
+          properties:
+            assembly: {$ref: '#/components/schemas/Assembly'}
+            quantity: {const: 1}
+    SaleWrite:
+      allOf:
+        - {$ref: '#/components/schemas/CommerceKey'}
+        - type: object
+          required: [payment, lines]
+          properties:
+            payment: {$ref: '#/components/schemas/PaymentMethod'}
+            total: {type: integer, minimum: 0, maximum: 1000000000000000}
+            lines: {type: array, minItems: 1, maxItems: 40, items: {$ref: '#/components/schemas/SaleChoice'}}
+    PaymentWrite:
+      allOf:
+        - {$ref: '#/components/schemas/CommerceVersion'}
+        - type: object
+          required: [payment]
+          properties:
+            payment: {$ref: '#/components/schemas/PaymentMethod'}
+    ReturnChoice:
+      type: object
+      required: [line, quantity]
+      properties:
+        line: {type: integer, minimum: 1}
+        quantity: {type: integer, minimum: 1, maximum: 10000}
+        outcome: {type: string, enum: ['', display, dismantle, discard]}
+        salvage: {type: [array, 'null'], items: {$ref: '#/components/schemas/BatchChoice'}}
+    ReturnWrite:
+      allOf:
+        - {$ref: '#/components/schemas/CommerceVersion'}
+        - type: object
+          required: [returns]
+          properties:
+            full: {type: boolean, default: false, description: Для продавца обязательно true}
+            returns: {type: array, minItems: 1, items: {$ref: '#/components/schemas/ReturnChoice'}}
+            comment: {type: string, maxLength: 1000}
+    AdjustmentWrite:
+      allOf:
+        - {$ref: '#/components/schemas/CommerceVersion'}
+        - type: object
+          required: [comment]
+          properties:
+            comment: {type: string, minLength: 1, maxLength: 1000}
+            returns: {type: array, items: {$ref: '#/components/schemas/ReturnChoice'}}
+            lines: {type: array, maxItems: 40, items: {$ref: '#/components/schemas/SaleChoice'}}
+            total: {type: [integer, 'null'], minimum: 0, maximum: 1000000000000000}
+    SaleLine:
+      type: object
+      required: [name, quantity, returned, price, cost, allocations]
+      properties:
+        product_id: {type: integer}
+        bouquet_id: {type: integer}
+        name: {type: string}
+        quantity: {type: integer}
+        returned: {type: integer}
+        price: {$ref: '#/components/schemas/Money'}
+        cost: {$ref: '#/components/schemas/Money'}
+        allocations: {type: array, items: {$ref: '#/components/schemas/Allocation'}}
+    SaleEvent:
+      type: object
+      required: [id, sale_id, request_id, author, author_id, created_at, kind, delta, details]
+      properties:
+        id: {type: integer}
+        sale_id: {type: integer}
+        request_id: {type: string, format: uuid}
+        author: {type: string}
+        author_id: {type: integer}
+        created_at: {type: string, format: date-time}
+        kind: {type: string, enum: [payment, return, adjustment]}
+        delta: {type: integer}
+        details:
+          type: object
+          required: [refund, returned_cost, previous_total, total]
+          properties:
+            previous_payment: {$ref: '#/components/schemas/PaymentMethod'}
+            payment: {$ref: '#/components/schemas/PaymentMethod'}
+            comment: {type: string}
+            returns: {type: array, items: {$ref: '#/components/schemas/ReturnChoice'}}
+            added: {type: array, items: {$ref: '#/components/schemas/SaleLine'}}
+            refund: {$ref: '#/components/schemas/Money'}
+            returned_cost: {$ref: '#/components/schemas/Money'}
+            previous_total: {$ref: '#/components/schemas/Money'}
+            total: {$ref: '#/components/schemas/Money'}
+    Sale:
+      allOf:
+        - {$ref: '#/components/schemas/IdResult'}
+        - type: object
+          required: [shop_id, payment, total, cost, lines, discount, version, author, author_id, created_at, events]
+          properties:
+            shop_id: {const: true}
+            payment: {$ref: '#/components/schemas/PaymentMethod'}
+            total: {$ref: '#/components/schemas/Money'}
+            cost: {$ref: '#/components/schemas/Money'}
+            lines: {type: array, items: {$ref: '#/components/schemas/SaleLine'}}
+            discount: {type: integer, description: Разница между номинальной и текущей суммой оставшихся позиций}
+            version: {type: integer}
+            author: {type: string}
+            author_id: {type: integer}
+            created_at: {type: string, format: date-time}
+            events: {type: array, items: {$ref: '#/components/schemas/SaleEvent'}}
     Category:
       type: object
       required: [id, name, product_count]
@@ -504,9 +876,9 @@ components:
       required: [id, batch_id, quantity, reason, comment, created_at, name, cost, has_photo]
       properties:
         id: {type: integer}
-        batch_id: {type: integer}
+        batch_id: {type: [integer, 'null']}
         quantity: {type: integer}
-        reason: {type: string, enum: [receipt, wilt, damage, spoilage, shortage, other]}
+        reason: {type: string, enum: [receipt, wilt, damage, spoilage, shortage, other, assembly, sale, return, dismantle, bouquet_loss]}
         comment: {type: string}
         created_at: {type: string, format: date-time}
         name: {type: string}
@@ -523,6 +895,11 @@ components:
         photo: {type: [string, 'null'], contentEncoding: base64, description: 'JPEG или PNG до 4 МиБ. Обязательно для wilt, damage и spoilage.'}
         request_id: {type: string, format: uuid}
   responses:
+    CommerceResult:
+      description: Операция проведена или успешно повторена
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/IdResult'}
     CategoryId:
       description: Идентификатор категории
       content:

@@ -98,6 +98,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/shop", s.authorize("admin", s.shop))
 	mux.HandleFunc("PUT /api/shop", s.authorize("admin", s.shop))
 	s.stockRoutes(mux)
+	s.commerceRoutes(mux)
 	s.categoryRoutes(mux)
 	mux.HandleFunc("GET /api/", func(w http.ResponseWriter, _ *http.Request) { fail(w, 404, "Запрос не найден") })
 	public, _ := fs.Sub(assets, "public")
@@ -106,7 +107,7 @@ func (s *server) routes() http.Handler {
 	if err != nil {
 		panic(err)
 	}
-	for _, path := range []string{"/shop", "/staff", "/categories", "/products", "/receipts", "/receipts/{draft}", "/batches", "/movements"} {
+	for _, path := range []string{"/shop", "/staff", "/categories", "/products", "/receipts", "/receipts/{draft}", "/batches", "/movements", "/recipes", "/recipes/{recipe}", "/bouquets", "/bouquets/new", "/sales", "/sales/{sale}", "/sales/{sale}/{action}"} {
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
 			http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(index))
 		})

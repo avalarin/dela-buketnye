@@ -335,11 +335,14 @@ func (s *server) batches(w http.ResponseWriter, r *http.Request, _ user) {
 }
 
 func (s *server) movements(w http.ResponseWriter, r *http.Request, _ user) {
-	s.stockList(w, r, `SELECT coalesce(jsonb_agg(row ORDER BY id DESC),'[]') FROM (
+	s.stockList(w, r, `SELECT coalesce(jsonb_agg(row ORDER BY created_at DESC,id DESC),'[]') FROM (
  SELECT m.id,m.batch_id,m.quantity,m.reason,m.comment,m.created_at,p.name,l.cost,
  EXISTS(SELECT 1 FROM writeoff_photos WHERE movement_id=m.id) AS has_photo
  FROM stock_movements m JOIN batches b ON b.id=m.batch_id JOIN products p ON p.id=b.product_id
- JOIN receipt_lines l ON l.receipt_id=b.receipt_id AND l.product_id=b.product_id) row`)
+ JOIN receipt_lines l ON l.receipt_id=b.receipt_id AND l.product_id=b.product_id
+ UNION ALL
+ SELECT -m.id,NULL,m.quantity,m.reason,'Букет №' || b.id,m.created_at,b.name,b.cost,false
+ FROM bouquet_movements m JOIN bouquets b ON b.id=m.bouquet_id) row`)
 }
 
 func (s *server) writeoff(w http.ResponseWriter, r *http.Request, u user) {

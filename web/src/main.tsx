@@ -9,6 +9,7 @@ import { ToastProvider, useToast } from './components/ui/toast'
 import { Select } from './components/ui/select'
 import { Categories } from './categories'
 import { Stock, stockPages } from './stock'
+import { Commerce, commercePages } from './commerce'
 import type { StockPage } from './stock'
 import './style.css'
 
@@ -305,10 +306,13 @@ function Workspace({user, onSessionEnd}: {user: User; onSessionEnd: () => void})
     ? [['shop', 'Магазин'], ['categories', 'Категории товаров'], ...(user.role === 'superadmin' ? [['staff', 'Пользователи']] : [])]
     : []
   const warehousePages = Object.entries(stockPages).filter(([key]) => key !== 'receipts' || admin)
-  const [, section, subpage] = route.split('/')
-  const page = [...settingsPages, ...warehousePages].some(([key]) => key === section)
+  const [, section, ...segments] = route.split('/')
+  const subpage = segments.filter(Boolean).join('/')
+  const sellingPages = Object.entries(commercePages)
+  const page = [...settingsPages, ...warehousePages, ...sellingPages].some(([key]) => key === section)
     ? section : admin ? 'shop' : 'products'
-  const path = '/' + page + (page === 'receipts' && subpage ? '/' + subpage : '')
+  const selling = page in commercePages
+  const path = '/' + page + ((page === 'receipts' || selling) && subpage ? '/' + subpage : '')
 
   function navigate(value: string, replace = false) {
     const next = '/' + value
@@ -326,7 +330,7 @@ function Workspace({user, onSessionEnd}: {user: User; onSessionEnd: () => void})
 
   function navigationLink([key, label]: string[]) {
     const active = page === key
-    return <a key={key} className={`button ${active ? 'primary' : 'outline'}`} href={'/' + key}
+    return <a key={key} className={`button ${active ? 'button-primary' : 'button-outline'}`} href={'/' + key}
       aria-current={active ? 'page' : undefined} onClick={event => {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
         event.preventDefault()
@@ -361,12 +365,15 @@ function Workspace({user, onSessionEnd}: {user: User; onSessionEnd: () => void})
     <main className="workspace">
       <nav aria-label="Разделы приложения">
         {admin && <><p>Настройки</p>{settingsPages.map(navigationLink)}</>}
+        <p>Продажи</p>
+        {sellingPages.map(navigationLink)}
         <p>Склад</p>
         {warehousePages.map(navigationLink)}
       </nav>
       <div><ErrorMessage message={error} />
         {page === 'staff' ? <Staff request={request} /> : page === 'categories' ? <Categories request={request} /> : page === 'shop'
           ? <Shop request={request} />
+          : selling ? <Commerce key={page} userId={user.id} page={page as keyof typeof commercePages} subpage={subpage} request={request} admin={admin} navigate={navigate} />
           : <Stock key={page} page={page as StockPage} request={request} admin={admin} draftRoute={page === 'receipts' ? subpage : undefined} navigate={navigate} />}
       </div>
     </main>
