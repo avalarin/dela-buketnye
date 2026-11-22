@@ -17,10 +17,10 @@ input[readonly] { background: #f4f5f0; }
 :focus-visible { outline: 3px solid #35754e; outline-offset: 3px; }
 .button { display: inline-flex; justify-content: center; align-items: center; min-height: 2.65rem; padding: .45rem .9rem; border: 1px solid transparent; border-radius: .4rem; font-weight: 600; cursor: pointer; }
 .button:disabled { opacity: .6; cursor: default; }
-.primary { background: #28543b; color: white; }
-.primary:hover:not(:disabled) { background: #1b3c2a; }
-.outline { background: white; border-color: #aeb9ac; color: #263d2d; }
-.outline:hover:not(:disabled) { background: #edf2e9; }
+.button-primary { background: #28543b; color: white; }
+.button-primary:hover:not(:disabled) { background: #1b3c2a; }
+.button-outline { background: white; border-color: #aeb9ac; color: #263d2d; }
+.button-outline:hover:not(:disabled) { background: #edf2e9; }
 .login { max-width: 29rem; margin: 12vh auto 2rem; padding: 0 1rem; }
 .brand { display: inline-flex; align-items: center; gap: .6rem; font-size: 1.12rem; font-weight: 700; }
 .login .brand { margin-bottom: 1.2rem; }
@@ -129,3 +129,18 @@ input[aria-invalid="true"], .select-trigger[aria-invalid="true"] { border-color:
   font-weight: 600;
   box-shadow: 0 .35rem 1.25rem #22282124;
 }
+
+.checkout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; width: 100%; }
+.checkout > section { align-content: start; }
+.cart-results { display: grid; gap: .4rem; width: 100%; max-height: 26rem; overflow: auto; padding: 6px; }
+.cart-results .button { text-align: left; white-space: normal; }
+.commerce details { margin-block: .5rem; }
+.commerce summary { cursor: pointer; }
+.commerce .totals { display: grid; grid-template-columns: auto auto; gap: .35rem 1rem; }
+.commerce .totals dd { text-align: right; }
+.commerce .sale-total { font-size: 1.2rem; font-weight: 650; }
+@media (max-width: 720px) {
+  .checkout { grid-template-columns: minmax(0, 1fr); }
+}
+.sale-drafts { min-width: min(100%, 16rem); }
+.sale-drafts .select-trigger { max-width: 24rem; }

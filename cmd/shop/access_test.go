@@ -119,6 +119,11 @@ func TestAccessLifecycle(t *testing.T) {
 	staff := call("POST", "/api/login", employee, nil, 200).Result().Cookies()[0]
 	call("GET", "/api/users", nil, staff, 403)
 	call("GET", "/api/shop", nil, staff, 403)
+	t.Run("commerce", func(t *testing.T) {
+		testCommerce(t, db, func(method, path string, input any, session *http.Cookie) *httptest.ResponseRecorder {
+			return request(method, path, input, session, s.origin)
+		}, root, staff)
+	})
 	call("GET", "/api/stock/timezone", nil, staff, 200)
 	call("PUT", "/api/shop", map[string]string{"timezone": "Asia/Aqtau"}, staff, 403)
 	var id int

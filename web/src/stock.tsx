@@ -10,24 +10,24 @@ import { useToast } from './components/ui/toast'
 export type Request = <T>(path: string, method?: string, body?: object) => Promise<T>
 export type StockPage = 'products' | 'receipts' | 'batches' | 'movements'
 export const stockPages = {products: 'Каталог', receipts: 'Накладные', batches: 'Остатки', movements: 'Журнал движений'}
-const reasons = {receipt: 'Приход', wilt: 'Увядание', damage: 'Повреждение', spoilage: 'Порча', shortage: 'Недостача', other: 'Другая причина'}
+const reasons = {receipt: 'Приход', wilt: 'Увядание', damage: 'Повреждение', spoilage: 'Порча', shortage: 'Недостача', other: 'Другая причина', assembly: 'Сборка букета', sale: 'Продажа', return: 'Возврат', dismantle: 'Разбор букета', bouquet_loss: 'Списание букета или компонентов'}
 
-type Product = {id: number; name: string; category: string; category_name: string; retail: number; markup: string | null; remaining: number}
+export type Product = {id: number; name: string; category: string; category_name: string; retail: number; markup: string | null; remaining: number}
 type Line = {product_id: number; quantity: number; cost: number; retail: number; previous_retail: number; keep_price: boolean; markup: string | null}
 type Receipt = {id: number; reference: string; received: string; version: number; posted_at: string | null; total: number; lines: Line[]}
-type Batch = {id: number; product_id: number; name: string; received: string; reference: string; remaining: number; cost: number; retail: number}
-type Movement = {id: number; batch_id: number; name: string; created_at: string; quantity: number; cost: number; reason: keyof typeof reasons; comment: string; has_photo: boolean}
+export type Batch = {id: number; product_id: number; name: string; received: string; reference: string; remaining: number; cost: number; retail: number}
+type Movement = {id: number; batch_id: number | null; name: string; created_at: string; quantity: number; cost: number; reason: keyof typeof reasons; comment: string; has_photo: boolean}
 type EditLine = {product: number; quantity: string; cost: string; retail: string; markup: string; keep: boolean; remember: boolean; priceEdited: boolean}
 type Draft = {id?: number; version?: number; reference: string; received: string; lines: EditLine[]}
 
 const emptyLine = (markup: string): EditLine => ({product: 0, quantity: '1', cost: '', retail: '', markup, keep: false, remember: false, priceEdited: false})
 const options = (items: Record<string, string>) => Object.entries(items).map(([value, label]) => ({value, label}))
-const writeoffReasons = options(reasons).filter(option => option.value !== 'receipt')
+const writeoffReasons = options(reasons).filter(option => ['wilt', 'damage', 'spoilage', 'shortage', 'other'].includes(option.value))
 
-const money = (value: number) => new Intl.NumberFormat('ru', {maximumFractionDigits: 2}).format(value / 100) + ' ₸'
-function decimal(value: string, digits: number) {
+export const money = (value: number) => new Intl.NumberFormat('ru', {maximumFractionDigits: 2}).format(value / 100) + ' ₸'
+function decimal(value: string, digits: number, wholeDigits = 10) {
   const normalized = value.replace(',', '.')
-  if (!new RegExp(`^-?\\d{1,10}(\\.\\d{1,${digits}})?$`).test(normalized)) return null
+  if (!new RegExp(`^-?\\d{1,${wholeDigits}}(\\.\\d{1,${digits}})?$`).test(normalized)) return null
   const [whole, fraction = ''] = normalized.replace(/^-/, '').split('.')
   const result = BigInt(whole + fraction.padEnd(digits, '0'))
   return normalized.startsWith('-') ? -result : result
@@ -47,9 +47,9 @@ function percent(cost: string, retail: string) {
     ? '' : String(Number((r * 1000000n + c / 2n) / c - 1000000n) / 10000)
 }
 
-function cents(value: string) {
-  const parsed = decimal(value, 2)
-  return parsed !== null && parsed >= 0n && parsed <= 10000000000n ? Number(parsed) : NaN
+export function cents(value: string, max = 10000000000) {
+  const parsed = decimal(value, 2, 14)
+  return parsed !== null && parsed >= 0n && parsed <= BigInt(max) ? Number(parsed) : NaN
 }
 
 
@@ -315,7 +315,7 @@ export function Stock({page, request, admin, draftRoute, navigate}: {
     </>}
     {data && page === 'movements' && <Grid headers={['Дата', 'Партия', 'Товар', 'Количество', 'По себестоимости', 'Причина', 'Комментарий', 'Фото']} rows={data.movements.map(m => ({id: m.id, cells: [
       new Intl.DateTimeFormat('ru', {timeZone: data.timezone, dateStyle: 'short', timeStyle: 'short'}).format(new Date(m.created_at)),
-      m.batch_id, m.name, m.quantity > 0 ? '+' + m.quantity : m.quantity, money(Math.abs(m.quantity) * m.cost),
+      m.batch_id ?? '—', m.name, m.quantity > 0 ? '+' + m.quantity : m.quantity, money(Math.abs(m.quantity) * m.cost),
       reasons[m.reason], m.comment, m.has_photo && <a href={`/api/movements/${m.id}/photo`} target="_blank" rel="noreferrer">Открыть фото</a>,
     ]}))} />}
   </section>
