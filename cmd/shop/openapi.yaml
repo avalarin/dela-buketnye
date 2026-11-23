@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Дела Букетные
-  version: 3.0.0
+  version: 4.0.0
 servers:
   - url: /
 security:
@@ -462,6 +462,104 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {description: Запись не найдена}
         '409': {description: Конфликт состояния или идентификатора запроса}
+  /api/clients:
+    get:
+      summary: Список клиентов с балансом или поиск по телефону
+      parameters:
+        - {in: query, name: phone, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: Список клиентов без фильтра, идентификатор клиента или null при поиске
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/IdResult'}
+                  - {type: 'null'}
+                  - {type: array, items: {$ref: '#/components/schemas/ClientSummary'}}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      summary: Создать карточку клиента
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, name]
+              properties:
+                phone: {type: string}
+                name: {type: string, minLength: 1, maxLength: 120}
+      responses:
+        '200': {$ref: '#/components/responses/CommerceResult'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Номер уже зарегистрирован}
+  /api/clients/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      summary: Карточка, баланс и история покупок и бонусов
+      responses:
+        '200':
+          description: Карточка клиента
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Client'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {description: Клиент не найден}
+  /api/loyalty:
+    get:
+      summary: Параметры бонусной программы
+      responses:
+        '200': {$ref: '#/components/responses/LoyaltySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      summary: Изменить параметры программы (администратор)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - {$ref: '#/components/schemas/LoyaltySettings'}
+                - type: object
+                  properties:
+                    confirm_disable: {type: boolean}
+      responses:
+        '200': {$ref: '#/components/responses/LoyaltySettings'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Требуется подтверждение отключения сгорания}
+  /api/loyalty/journal:
+    get:
+      summary: Общий журнал бонусов (администратор)
+      responses:
+        '200':
+          description: Операции от новых к старым
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/BonusEntry'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/reports:
+    get:
+      summary: Продажи, текущие остатки и списания (администратор)
+      parameters:
+        - {in: query, name: from, required: true, schema: {type: string, format: date}}
+        - {in: query, name: to, required: true, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: Показатели за период и текущие остатки
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Report'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/sales:
     get:
       summary: Продажи и история изменений
@@ -671,6 +769,118 @@ components:
           properties:
             assembly: {$ref: '#/components/schemas/Assembly'}
             quantity: {const: 1}
+    LoyaltySettings:
+      type: object
+      required: [earn_percent, spend_percent]
+      properties:
+        earn_percent: {type: integer, minimum: 0, maximum: 100}
+        spend_percent: {type: integer, minimum: 0, maximum: 100}
+        expiry_days: {type: [integer, 'null'], minimum: 1, maximum: 36500, default: null}
+    BonusEntry:
+      type: object
+      required: [id, client_id, sale_id, author_id, kind, amount, expires_at, created_at]
+      properties:
+        id: {type: integer}
+        client_id: {type: [integer, 'null']}
+        sale_id: {type: [integer, 'null']}
+        author_id: {type: [integer, 'null']}
+        kind: {enum: [earn, spend, expire, restore, reverse, adjust_earn, disable_expiry]}
+        amount: {type: integer}
+        expires_at: {type: [string, 'null'], format: date-time}
+        created_at: {type: string, format: date-time}
+        client: {type: [string, 'null']}
+        phone: {type: [string, 'null']}
+        author: {type: [string, 'null']}
+    ClientSummary:
+      type: object
+      required: [id, name, phone, balance]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        phone: {type: string}
+        balance: {type: integer}
+    Client:
+      type: object
+      required: [id, phone, name, balance, lots, sales, journal]
+      properties:
+        id: {type: integer}
+        phone: {type: string}
+        name: {type: string}
+        balance: {type: integer}
+        lots:
+          type: array
+          items:
+            type: object
+            required: [id, remaining, expires_at]
+            properties:
+              id: {type: integer}
+              remaining: {type: integer}
+              expires_at: {type: [string, 'null'], format: date-time}
+        sales:
+          type: array
+          items:
+            type: object
+            required: [id, created_at, total, cash, current, bonus_remaining]
+            properties:
+              id: {type: integer}
+              created_at: {type: string, format: date-time}
+              total: {$ref: '#/components/schemas/Money'}
+              cash: {$ref: '#/components/schemas/Money'}
+              current: {$ref: '#/components/schemas/Money'}
+              bonus_remaining: {type: integer}
+        journal: {type: array, items: {$ref: '#/components/schemas/BonusEntry'}}
+    Report:
+      type: object
+      required: [from, to, timezone, revenue, profit, checks, average, products, batches, bouquets, writeoffs]
+      properties:
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        timezone: {type: string}
+        revenue: {type: integer, description: Денежная выручка в сотых тенге}
+        profit: {type: integer, description: Валовая прибыль в сотых тенге}
+        checks: {type: integer, minimum: 0}
+        average: {type: [integer, 'null'], description: Средний чек в сотых тенге}
+        products:
+          type: array
+          items:
+            type: object
+            required: [id, name, remaining]
+            properties:
+              id: {type: integer}
+              name: {type: string}
+              remaining: {type: integer}
+        batches:
+          type: array
+          items:
+            type: object
+            required: [id, product_id, name, remaining, cost, reference, received]
+            properties:
+              id: {type: integer}
+              product_id: {type: integer}
+              name: {type: string}
+              remaining: {type: integer}
+              cost: {$ref: '#/components/schemas/Money'}
+              reference: {type: string}
+              received: {type: string, format: date}
+        bouquets:
+          type: array
+          items:
+            type: object
+            required: [id, name, cost]
+            properties:
+              id: {type: integer}
+              name: {type: string}
+              cost: {$ref: '#/components/schemas/Money'}
+        writeoffs:
+          type: array
+          items:
+            type: object
+            required: [name, reason, quantity, cost]
+            properties:
+              name: {type: string}
+              reason: {type: string}
+              quantity: {type: integer}
+              cost: {$ref: '#/components/schemas/Money'}
     SaleWrite:
       allOf:
         - {$ref: '#/components/schemas/CommerceKey'}
@@ -679,6 +889,8 @@ components:
           properties:
             payment: {$ref: '#/components/schemas/PaymentMethod'}
             total: {type: integer, minimum: 0, maximum: 1000000000000000}
+            client_id: {type: integer, minimum: 0}
+            bonus_spend: {type: integer, minimum: 0}
             lines: {type: array, minItems: 1, maxItems: 40, items: {$ref: '#/components/schemas/SaleChoice'}}
     PaymentWrite:
       allOf:
@@ -747,6 +959,9 @@ components:
             comment: {type: string}
             returns: {type: array, items: {$ref: '#/components/schemas/ReturnChoice'}}
             added: {type: array, items: {$ref: '#/components/schemas/SaleLine'}}
+            bonus_restored: {type: integer, minimum: 0}
+            cash_refund: {$ref: '#/components/schemas/Money'}
+            bonus_earned_delta: {type: integer}
             refund: {$ref: '#/components/schemas/Money'}
             returned_cost: {$ref: '#/components/schemas/Money'}
             previous_total: {$ref: '#/components/schemas/Money'}
@@ -758,6 +973,12 @@ components:
           required: [shop_id, payment, total, cost, lines, discount, version, author, author_id, created_at, events]
           properties:
             shop_id: {const: true}
+            client_id: {type: [integer, 'null']}
+            bonus_spent: {type: integer}
+            bonus_earned: {type: integer}
+            bonus_remaining: {type: integer}
+            earned_remaining: {type: integer}
+            earn_percent: {type: integer}
             payment: {$ref: '#/components/schemas/PaymentMethod'}
             total: {$ref: '#/components/schemas/Money'}
             cost: {$ref: '#/components/schemas/Money'}
@@ -895,6 +1116,11 @@ components:
         photo: {type: [string, 'null'], contentEncoding: base64, description: 'JPEG или PNG до 4 МиБ. Обязательно для wilt, damage и spoilage.'}
         request_id: {type: string, format: uuid}
   responses:
+    LoyaltySettings:
+      description: Параметры бонусной программы
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/LoyaltySettings'}
     CommerceResult:
       description: Операция проведена или успешно повторена
       content:

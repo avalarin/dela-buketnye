@@ -1,3 +1,4 @@
+import {Clients, Loyalty, Reports} from './loyalty'
 import { useEffect, useState } from 'react'
 import type { ComponentProps, FormEvent, ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -303,16 +304,17 @@ function Workspace({user, onSessionEnd}: {user: User; onSessionEnd: () => void})
 
   const admin = user.role !== 'seller'
   const settingsPages = admin
-    ? [['shop', 'Магазин'], ['categories', 'Категории товаров'], ...(user.role === 'superadmin' ? [['staff', 'Пользователи']] : [])]
+    ? [['shop', 'Магазин'], ['loyalty', 'Бонусная программа'], ['categories', 'Категории товаров'], ...(user.role === 'superadmin' ? [['staff', 'Пользователи']] : [])]
     : []
   const warehousePages = Object.entries(stockPages).filter(([key]) => key !== 'receipts' || admin)
   const [, section, ...segments] = route.split('/')
   const subpage = segments.filter(Boolean).join('/')
-  const sellingPages = Object.entries(commercePages)
-  const page = [...settingsPages, ...warehousePages, ...sellingPages].some(([key]) => key === section)
+  const sellingPages = [...Object.entries(commercePages), ['clients', 'Клиенты']]
+  const reportPages = admin ? [['reports', 'Отчёты']] : []
+  const page = [...settingsPages, ...warehousePages, ...sellingPages, ...reportPages].some(([key]) => key === section)
     ? section : admin ? 'shop' : 'products'
   const selling = page in commercePages
-  const path = '/' + page + ((page === 'receipts' || selling) && subpage ? '/' + subpage : '')
+  const path = '/' + page + ((page === 'receipts' || page === 'clients' || selling) && subpage ? '/' + subpage : '')
 
   function navigate(value: string, replace = false) {
     const next = '/' + value
@@ -369,10 +371,13 @@ function Workspace({user, onSessionEnd}: {user: User; onSessionEnd: () => void})
         {sellingPages.map(navigationLink)}
         <p>Склад</p>
         {warehousePages.map(navigationLink)}
+        {reportPages.map(navigationLink)}
       </nav>
       <div><ErrorMessage message={error} />
         {page === 'staff' ? <Staff request={request} /> : page === 'categories' ? <Categories request={request} /> : page === 'shop'
           ? <Shop request={request} />
+          : page === 'clients' ? <Clients key={subpage} id={subpage} request={request} navigate={navigate} />
+          : page === 'loyalty' ? <Loyalty request={request} /> : page === 'reports' ? <Reports request={request} />
           : selling ? <Commerce key={page} userId={user.id} page={page as keyof typeof commercePages} subpage={subpage} request={request} admin={admin} navigate={navigate} />
           : <Stock key={page} page={page as StockPage} request={request} admin={admin} draftRoute={page === 'receipts' ? subpage : undefined} navigate={navigate} />}
       </div>

@@ -68,6 +68,7 @@ func main() {
 	if s.origin == "" {
 		log.Fatal("PUBLIC_ORIGIN is required")
 	}
+	go s.expireBonusesPeriodically()
 	srv := &http.Server{
 		Addr: ":8080", Handler: s.routes(), ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second,
@@ -99,6 +100,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("PUT /api/shop", s.authorize("admin", s.shop))
 	s.stockRoutes(mux)
 	s.commerceRoutes(mux)
+	s.loyaltyRoutes(mux)
 	s.categoryRoutes(mux)
 	mux.HandleFunc("GET /api/", func(w http.ResponseWriter, _ *http.Request) { fail(w, 404, "Запрос не найден") })
 	public, _ := fs.Sub(assets, "public")
@@ -107,7 +109,7 @@ func (s *server) routes() http.Handler {
 	if err != nil {
 		panic(err)
 	}
-	for _, path := range []string{"/shop", "/staff", "/categories", "/products", "/receipts", "/receipts/{draft}", "/batches", "/movements", "/recipes", "/recipes/{recipe}", "/bouquets", "/bouquets/new", "/sales", "/sales/{sale}", "/sales/{sale}/{action}"} {
+	for _, path := range []string{"/clients", "/clients/{id}", "/loyalty", "/reports", "/shop", "/staff", "/categories", "/products", "/receipts", "/receipts/{draft}", "/batches", "/movements", "/recipes", "/recipes/{recipe}", "/bouquets", "/bouquets/new", "/sales", "/sales/{sale}", "/sales/{sale}/{action}"} {
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
 			http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(index))
 		})

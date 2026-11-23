@@ -1,3 +1,5 @@
+import {ClientPicker, displayPhone} from './loyalty'
+import type {Client, ClientSummary, LoyaltySettings} from './loyalty'
 import {useEffect, useId, useRef, useState} from 'react'
 import type {FormEvent, ReactNode} from 'react'
 import {Button} from './components/ui/button'
@@ -22,10 +24,10 @@ type SaleLine = {name: string; quantity: number; returned: number; price: number
 type SaleChoice = Component | {bouquet_id: number; quantity: number} | {assembly: Assembly; quantity: number}
 type SaleEvent = {id: number; kind: string; author: string; created_at: string; delta: number; details: {
   previous_payment?: string; payment?: string; comment?: string; returns?: ReturnChoice[]; added?: SaleLine[]
-  refund: number; returned_cost: number; total: number; previous_total: number
+  bonus_restored?: number; cash_refund?: number; bonus_earned_delta?: number; refund: number; returned_cost: number; total: number; previous_total: number
 }}
-type Sale = {id: number; author: string; created_at: string; payment: string; version: number; total: number; cost: number; discount: number; lines: SaleLine[]; events: SaleEvent[]}
-type Model = {products: Product[]; batches: Batch[]; recipes: Recipe[]; bouquets: Bouquet[]; sales: Sale[]; timezone: string}
+type Sale = {client_id: number | null; bonus_spent: number; bonus_earned: number; bonus_remaining: number; id: number; author: string; created_at: string; payment: string; version: number; total: number; cost: number; discount: number; lines: SaleLine[]; events: SaleEvent[]}
+type Model = {products: Product[]; batches: Batch[]; recipes: Recipe[]; bouquets: Bouquet[]; sales: Sale[]; clients: ClientSummary[]; timezone: string}
 type Disposition = {outcome: string; salvage?: BatchChoice[]}
 type ReturnChoice = Disposition & {line: number; quantity: number}
 type Save = (endpoint: string, body: object, success: string, next?: string, method?: string) => Promise<boolean>
@@ -214,6 +216,7 @@ function DispositionEditor({parts, value, onChange, allowDisplay}: {
 export function Commerce({page, subpage, request, admin, navigate, userId}: {
   page: Page; subpage?: string; request: Request; admin: boolean; navigate: Navigate; userId: number
 }) {
+  const clientFilter = page === 'sales' ? /^client\/([1-9][0-9]*)$/.exec(subpage ?? '')?.[1] : undefined
   const draftId = page === 'sales' ? /^new\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(subpage ?? '')?.[1] : undefined
   const [model, setModel] = useState<Model>()
   const [loadError, setLoadError] = useState('')
@@ -229,9 +232,10 @@ export function Commerce({page, subpage, request, admin, navigate, userId}: {
     Promise.all([
       request<Product[]>('products'), request<Batch[]>('batches'), request<Recipe[]>('recipes'),
       page === 'recipes' ? [] : request<Bouquet[]>('bouquets'), page === 'sales' ? request<Sale[]>('sales') : [],
+      page === 'sales' ? request<ClientSummary[]>('clients') : [],
       request<{timezone: string}>('stock/timezone'),
-    ]).then(([products, batches, recipes, bouquets, sales, {timezone}]) => {
-      if (active) { setModel({products, batches, recipes, bouquets, sales, timezone}); setLoadError('') }
+    ]).then(([products, batches, recipes, bouquets, sales, clients, {timezone}]) => {
+      if (active) { setModel({products, batches, recipes, bouquets, sales, clients, timezone}); setLoadError('') }
     }).catch(e => {if (active) setLoadError(e.message)})
     return () => {active = false}
   }, [request, revision, page])
@@ -314,29 +318,38 @@ export function Commerce({page, subpage, request, admin, navigate, userId}: {
     content = <Display model={model} busy={busy} error={error} clearError={() => setError('')} navigate={navigate} save={save} />
   } else if (draftId) {
     heading = 'Новая продажа'
-    content = <Checkout key={draftId} userId={userId} draftId={draftId} model={model} busy={busy} error={error} save={save}
+    content = <Checkout key={draftId} request={request} userId={userId} draftId={draftId} model={model} busy={busy} error={error} save={save}
       onCancel={() => {updateDraft(userId, draftId, () => undefined); back()}} clearError={() => setError('')} />
-  } else if (subpage) {
+  } else if (subpage && !clientFilter) {
     const [id, action] = subpage.split('/')
     const sale = model.sales.find(s => String(s.id) === id)
     heading = `Продажа №${id}`
     content = sale ? <SaleDetails key={subpage} sale={sale} action={action} model={model} admin={admin}
       busy={busy} error={error} clearError={() => setError('')} navigate={navigate} save={save} /> : <p>Продажа не найдена</p>
   } else {
+    const clients = new Map(model.clients.map(client => [client.id, client]))
+    const sales = clientFilter ? model.sales.filter(sale => String(sale.client_id) === clientFilter) : model.sales
     content = <>
       <div className="actions">
         <Button onClick={() => openDraft()}>Новая продажа</Button>
         <DraftMenu userId={userId} timezone={model.timezone} onOpen={openDraft} />
       </div>
-      <Grid headers={['№', 'Дата', 'Способ оплаты', 'Исходный итог', 'Текущая сумма', 'Действия']} rows={model.sales.map(sale => ({
-        id: sale.id, cells: [sale.id, date(sale.created_at, model.timezone), paymentLabels[sale.payment], money(sale.total), money(outstanding(sale)),
+      <Choice label="Клиент" value={clientFilter ?? 'all'}
+        onChange={value => navigate(value === 'all' ? 'sales' : `sales/client/${value}`)}
+        choices={[{value: 'all', label: 'Все клиенты'}, ...model.clients.map(client => ({
+          value: String(client.id), label: `${client.name} · ${displayPhone(client.phone)}`,
+        })), ...(clientFilter && !clients.has(Number(clientFilter)) ? [{value: clientFilter, label: 'Клиент не найден'}] : [])]} />
+      <Grid headers={['№', 'Дата', 'Клиент', 'Способ оплаты', 'Исходный итог', 'Текущая сумма', 'Действия']} rows={sales.map(sale => ({
+        id: sale.id, cells: [sale.id, date(sale.created_at, model.timezone),
+          sale.client_id ? <a href={`/clients/${sale.client_id}`}>{clients.get(sale.client_id)?.name ?? `№${sale.client_id}`}</a> : '—',
+          paymentLabels[sale.payment], money(sale.total), money(outstanding(sale)),
           <Button variant="outline" onClick={() => navigate(`sales/${sale.id}`)}>Открыть</Button>],
       }))} />
     </>
   }
   return <section className="panel stock commerce">
     {!draftId && <div className="section-heading"><h1>{heading}</h1>
-      {subpage && <Button variant="outline" onClick={back} disabled={busy}>К списку</Button>}</div>}
+      {subpage && !clientFilter && <Button variant="outline" onClick={back} disabled={busy}>К списку</Button>}</div>}
     <ErrorText error={loadError} />{content}
   </section>
 }
@@ -374,7 +387,7 @@ function Display({model, busy, error, clearError, navigate, save}: {
 }
 
 type Cart = {id: string; name: string; choice: SaleChoice}
-type SaleDraft = {updatedAt: number; cart: Cart[]; payment: string; requests: Record<string, string>}
+type SaleDraft = {clientId?: number; bonus?: string; updatedAt: number; cart: Cart[]; payment: string; requests: Record<string, string>}
 const draftLifetime = 24 * 60 * 60 * 1000
 const draftKey = (userId: number) => `sale-drafts:${userId}`
 
@@ -530,8 +543,8 @@ function CartEditor({cart, setCart, model, onEditBouquet}: {
   </div>
 }
 
-function Checkout({model, busy, error, save, onCancel, clearError, userId, draftId}: {
-  model: Model; busy: boolean; error: string; save: Save; onCancel: () => void; clearError: () => void; userId: number; draftId: string
+function Checkout({model, busy, error, save, onCancel, clearError, userId, draftId, request}: {
+  request: Request; model: Model; busy: boolean; error: string; save: Save; onCancel: () => void; clearError: () => void; userId: number; draftId: string
 }) {
   const [draft] = useState(() => readDrafts(userId)[draftId])
   const [pendingSale, setPendingSale] = useState<object | undefined>(() => {
@@ -540,9 +553,24 @@ function Checkout({model, busy, error, save, onCancel, clearError, userId, draft
   })
   const [cart, setCart] = useState<Cart[]>(draft?.cart ?? [])
   const [payment, setPayment] = useState(draft?.payment ?? '')
-  function persist(cart: Cart[], payment: string) {
-    updateDraft(userId, draftId, current => cart.length || payment
-      ? {cart, payment, updatedAt: Date.now(), requests: current?.requests ?? {}}
+  const [clientId, setClientId] = useState(draft?.clientId)
+  const [client, setClient] = useState<Client>()
+  const [loyalty, setLoyalty] = useState<LoyaltySettings>()
+  const [bonus, setBonus] = useState(draft?.bonus ?? '')
+  const [picker, setPicker] = useState(false)
+  const [loyaltyError, setLoyaltyError] = useState('')
+  const [loyaltyRefresh, setLoyaltyRefresh] = useState(0)
+  useEffect(() => {
+    if (!clientId) return
+    let alive = true
+    void Promise.all([request<Client>(`clients/${clientId}`), request<LoyaltySettings>('loyalty')])
+      .then(([client, loyalty]) => {if (alive) {setClient(client); setLoyalty(loyalty); setLoyaltyError('')}})
+      .catch(error => {if (alive) setLoyaltyError(error.message)})
+    return () => {alive = false}
+  }, [request, clientId, loyaltyRefresh])
+  function persist(cart: Cart[], payment: string, selected: number | null | undefined = clientId, points = bonus) {
+    updateDraft(userId, draftId, current => cart.length || payment || selected
+      ? {cart, payment, clientId: selected ?? undefined, bonus: points, updatedAt: Date.now(), requests: current?.requests ?? {}}
       : undefined)
   }
   function changeCart(next: Cart[]) {
@@ -576,7 +604,7 @@ function Checkout({model, busy, error, save, onCancel, clearError, userId, draft
     updateDraft(userId, draftId, current => {
       if (!current) return
       const cart = current.cart.filter(line => line.id !== id)
-      if (cart.length || current.payment) return {...current, cart, updatedAt: Date.now()}
+      if (cart.length || current.payment || current.clientId) return {...current, cart, updatedAt: Date.now()}
     })
     return true
   }
@@ -599,6 +627,11 @@ function Checkout({model, busy, error, save, onCancel, clearError, userId, draft
   }
 
   const total = cartTotal(cart, model)
+  const rate = (amount: number, percent: number) => Number(BigInt(amount) * BigInt(percent) / 10000n)
+  const maxBonus = loyalty ? Math.max(0, Math.min(client?.balance ?? 0, rate(total, loyalty.spend_percent))) : 0
+  const spent = Number(bonus)
+  const bonusValid = Number.isSafeInteger(spent) && spent >= 0 && spent <= maxBonus
+  const cash = total - (bonusValid ? spent * 100 : 0)
   return <>
     <div className="section-heading"><h1>Новая продажа</h1>
       <Button variant="outline" disabled={busy || !!pendingSale} onClick={cancelSale}>К списку</Button>
@@ -617,22 +650,46 @@ function Checkout({model, busy, error, save, onCancel, clearError, userId, draft
         setValidation('Проверьте наличие позиций, распределение по партиям и способ оплаты')
         return
       }
+      if (!bonusValid || (clientId && (!loyalty || client?.id !== clientId || loyaltyError))) {
+        setValidation('Проверьте клиента, доступный баланс и лимит бонусов')
+        return
+      }
       setValidation('')
-      const body = {payment, total, lines: cart.map(item => latestChoice(item.choice, model))}
+      const body = {payment, total, lines: cart.map(item => latestChoice(item.choice, model)),
+        ...(clientId ? {client_id: clientId, bonus_spend: spent} : {})}
       void save('sales', body, 'Продажа проведена', 'sales/{id}').then(ok => {
         if (!ok && readDrafts(userId)[draftId]?.requests[JSON.stringify(['sales', 'POST', body])]) setPendingSale(body)
+        else if (!ok && clientId) setLoyaltyRefresh(count => count + 1)
       })
     }}>
       {pendingSale ? <p role="status">Результат предыдущего проведения неизвестен. Повторите запрос, чтобы уточнить статус.</p> : <>
       <CartEditor cart={cart} setCart={changeCart} model={model} onEditBouquet={(id, draft) => setEditor({id, draft})} />
       <Button variant="outline" disabled={busy || cart.length >= 40} onClick={() => setEditor('new')}>Собрать букет</Button>
       <p className="sale-total">Итого {money(total)}</p>
+      <div className="actions"><Button variant="outline" disabled={busy} onClick={() => setPicker(true)}>
+        {clientId ? 'Сменить клиента' : 'Выбрать клиента'}</Button>
+        {clientId && <Button variant="outline" disabled={busy} onClick={() => {
+          setClientId(undefined); setClient(undefined); setLoyalty(undefined); setLoyaltyError(''); setBonus(''); persist(cart, payment, null, '')
+        }}>Убрать клиента</Button>}</div>
+      {clientId && (loyaltyError ? <><ErrorText error={loyaltyError} />
+        <Button variant="outline" onClick={() => {setLoyaltyError(''); setLoyaltyRefresh(count => count + 1)}}>Обновить баланс</Button></> : client?.id !== clientId || !loyalty
+        ? <p role="status">Загрузка клиента…</p> : <>
+          <p><a href={`/clients/${client.id}`} target="_blank" rel="noreferrer">{client.name}</a> · Баланс {client.balance} бонусов</p>
+          <label>Бонусов к списанию<input type="number" min={0} max={maxBonus} step={1} value={bonus}
+            onChange={event => {setBonus(event.target.value); persist(cart, payment, clientId, event.target.value)}} /></label>
+          <p>Доступно к списанию {maxBonus} · Начисление {rate(cash, loyalty.earn_percent)} бонусов</p>
+          <p className="sale-total">К оплате деньгами {money(cash)}</p>
+        </>)}
       <Payment payment={payment} onChange={changePayment} />
       </>}
       <ErrorText error={validation || (confirmCancel ? '' : error)} />
       <div className="actions"><Button type="submit" disabled={busy}>{pendingSale ? 'Повторить проведение' : 'Завершить продажу'}</Button>
         <Button variant="outline" disabled={busy || !!pendingSale} onClick={cancelSale}>Отмена</Button></div>
     </form>
+    {picker && <ClientPicker request={request} timezone={model.timezone} onClose={() => setPicker(false)} onPick={chosen => {
+      setClientId(chosen.id); setClient(chosen); setBonus(''); setLoyaltyError(''); setValidation('')
+      setLoyaltyRefresh(count => count + 1); persist(cart, payment, chosen.id, ''); setPicker(false)
+    }} />}
     {!pendingSale && assemblies.map(({id, assembly}) => <div key={id} className="actions">
       <Button variant="outline" disabled={busy} onClick={() => void saveToDisplay(id, assembly)}>
         Сохранить на витрину · {assembly.name}
@@ -695,7 +752,9 @@ function SaleDetails({sale, action, model, admin, busy, error, clearError, navig
   const hasRemaining = sale.lines.some(line => remaining(line) > 0)
   return <>
     <p>{date(sale.created_at, model.timezone)} · {sale.author}</p>
+    {sale.client_id && <p><a href={`/clients/${sale.client_id}`}>Карточка клиента</a> · Списано {sale.bonus_spent} · Начислено {sale.bonus_earned}</p>}
     <dl className="totals"><dt>Оплата</dt><dd>{paymentLabels[sale.payment]}</dd><dt>Исходный итог</dt><dd>{money(sale.total)}</dd>
+      {sale.client_id && <><dt>Денежная часть исходной оплаты</dt><dd>{money(sale.total - sale.bonus_spent * 100)}</dd></>}
       <dt>Исходная себестоимость</dt><dd>{money(sale.cost)}</dd><dt>Текущая сумма</dt><dd>{money(outstanding(sale))}</dd></dl>
     <Grid headers={['Позиция', 'Цена за ед.', 'Себестоимость', 'Количество', 'Возвращено', 'Партии']} rows={sale.lines.map((line, i) => ({
       id: i, cells: [line.name, money(line.price), money(line.cost), line.quantity, line.returned,
@@ -718,6 +777,9 @@ function SaleDetails({sale, action, model, admin, busy, error, clearError, navig
           {event.details.returns?.map(choice => <p key={choice.line}>Возвращено: {sale.lines[choice.line - 1]?.name} × {choice.quantity}{choice.outcome && ` · ${outcomeLabels[choice.outcome]}`}
             {choice.salvage?.map(part => ` · партия №${part.batch_id}, пригодно ${part.quantity}`)}</p>)}
           {event.details.added?.map((line, i) => <p key={i}>Добавлено: {line.name} × {line.quantity}</p>)}
+          {event.details.cash_refund !== undefined && event.details.refund > 0 && <p>Возвращено деньгами {money(event.details.cash_refund)}</p>}
+          {!!event.details.bonus_restored && <p>Восстановлено бонусов {event.details.bonus_restored}</p>}
+          {!!event.details.bonus_earned_delta && <p>Изменение начисления {event.details.bonus_earned_delta}</p>}
           {event.kind !== 'payment' && <p>Сумма {money(event.details.previous_total)} → {money(event.details.total)}</p>}
         </div>],
     }))} />
@@ -730,7 +792,7 @@ function SaleDetails({sale, action, model, admin, busy, error, clearError, navig
         if (ok) dismiss()
       }}>
         {mode === 'payment' ? <Payment payment={payment} onChange={setPayment} /> : <>
-          <p>К возврату {money(outstanding(sale))}</p>
+          <RefundSummary gross={outstanding(sale)} points={sale.bonus_remaining} />
           <ReturnEditor sale={sale} full values={fullReturns} setValues={setFullReturns} />
         </>}
         <ErrorText error={error} />
@@ -739,6 +801,10 @@ function SaleDetails({sale, action, model, admin, busy, error, clearError, navig
       </form>
     </Dialog>}
   </>
+}
+
+function RefundSummary({gross, points}: {gross: number; points: number}) {
+  return <p>К возврату {money(gross - points * 100)}{points > 0 && ` и ${points} бонусов`}</p>
 }
 
 function SaleRevision({sale, model, action, busy, error, save, onCancel}: {
@@ -756,9 +822,14 @@ function SaleRevision({sale, model, action, busy, error, save, onCancel}: {
   const units = sale.lines.reduce((sum, line) => sum + remaining(line), 0)
   const returnedUnits = choices.reduce((sum, choice) => sum + choice.quantity, 0)
   const returnedGross = choices.reduce((sum, choice) => sum + choice.quantity * sale.lines[choice.line - 1].price, 0)
-  const refund = returnedUnits === units ? outstanding(sale)
+  const totalBefore = outstanding(sale)
+  const proportional = returnedUnits === units ? outstanding(sale)
     : gross ? Number(BigInt(outstanding(sale)) * BigInt(returnedGross) / BigInt(gross))
     : units ? Number(BigInt(outstanding(sale)) * BigInt(returnedUnits) / BigInt(units)) : 0
+  const points = returnedUnits === units ? sale.bonus_remaining : totalBefore > 0
+    ? Math.max(Number(BigInt(sale.bonus_remaining) * BigInt(proportional) / BigInt(totalBefore)),
+      sale.bonus_remaining - Math.floor((totalBefore - proportional) / 100)) : 0
+  const refund = Math.max(proportional, points * 100)
   return <form className="stack" onSubmit={event => {
     event.preventDefault()
     const typed = total ? cents(total, 1_000_000_000_000_000) : null
@@ -779,7 +850,7 @@ function SaleRevision({sale, model, action, busy, error, save, onCancel}: {
       <p>Расчётный итог {money(outstanding(sale) - refund + cartTotal(cart, model))}</p>
       <Amount label="Новый итог вручную, ₸" value={total} onChange={setTotal} max={1_000_000_000_000_000} />
     </>}
-    {!adjustment && <p>К возврату {money(refund)}</p>}
+    {!adjustment && <RefundSummary gross={refund} points={points} />}
     <label>{adjustment ? 'Причина корректировки' : 'Комментарий'}<textarea maxLength={1000} required={adjustment}
       value={comment} onChange={event => setComment(event.target.value)} /></label>
     <ErrorText error={validation || error} />

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"math/big"
 	"strings"
@@ -54,31 +55,66 @@ func (c commerceTx) sell(input commerceInput) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	var settings loyaltySettings
+	if input.ClientID < 0 || input.BonusSpend < 0 || (input.ClientID == 0 && input.BonusSpend != 0) {
+		return 0, invalid("Выберите клиента и укажите неотрицательное число бонусов")
+	}
+	if input.ClientID != 0 {
+		var exists bool
+		if err := c.tx.QueryRowContext(c.ctx, `SELECT EXISTS(SELECT 1 FROM clients WHERE id=$1)`, input.ClientID).Scan(&exists); err != nil {
+			return 0, err
+		}
+		if !exists {
+			return 0, sql.ErrNoRows
+		}
+		settings, err = c.loyaltySettings()
+		if err != nil {
+			return 0, err
+		}
+		if input.BonusSpend > prorate(total, settings.SpendPercent, 10000) {
+			return 0, invalid("Превышен лимит оплаты бонусами")
+		}
+		if err := c.expireBonuses(); err != nil {
+			return 0, err
+		}
+	}
+	earned := prorate(total-input.BonusSpend*100, settings.EarnPercent, 10000)
 	var id int64
-	err = c.tx.QueryRowContext(c.ctx, `INSERT INTO sales(payment,total,cost,lines,author_id)
- VALUES($1,$2,$3,$4,$5) RETURNING id`, input.Payment, total, cost, data, c.author.ID).Scan(&id)
-	return id, err
+	err = c.tx.QueryRowContext(c.ctx, `INSERT INTO sales(payment,total,cost,lines,author_id,client_id,bonus_spent,bonus_earned,bonus_remaining,earned_remaining,earn_percent)
+ VALUES($1,$2,$3,$4,$5,nullif($6::bigint,0),$7,$8,$7,$8,$9) RETURNING id`, input.Payment, total, cost, data, c.author.ID, input.ClientID, input.BonusSpend, earned, settings.EarnPercent).Scan(&id)
+	if err != nil || input.ClientID == 0 {
+		return id, err
+	}
+	if input.BonusSpend > 0 {
+		if err := c.debitBonuses(input.ClientID, id, input.BonusSpend); err != nil {
+			return 0, err
+		}
+	}
+	return id, c.earnBonuses(input.ClientID, id, earned, settings.ExpiryDays, "earn")
 }
 
 type saleEvent struct {
-	Comment         string         `json:"comment,omitempty"`
-	PreviousPayment string         `json:"previous_payment,omitempty"`
-	Payment         string         `json:"payment,omitempty"`
-	Returns         []returnChoice `json:"returns,omitempty"`
-	Added           []saleLine     `json:"added,omitempty"`
-	Refund          int64          `json:"refund"`
-	ReturnedCost    int64          `json:"returned_cost"`
-	PreviousTotal   int64          `json:"previous_total"`
-	Total           int64          `json:"total"`
+	BonusRestored    int64          `json:"bonus_restored,omitempty"`
+	CashRefund       *int64         `json:"cash_refund,omitempty"`
+	BonusEarnedDelta int64          `json:"bonus_earned_delta,omitempty"`
+	Comment          string         `json:"comment,omitempty"`
+	PreviousPayment  string         `json:"previous_payment,omitempty"`
+	Payment          string         `json:"payment,omitempty"`
+	Returns          []returnChoice `json:"returns,omitempty"`
+	Added            []saleLine     `json:"added,omitempty"`
+	Refund           int64          `json:"refund"`
+	ReturnedCost     int64          `json:"returned_cost"`
+	PreviousTotal    int64          `json:"previous_total"`
+	Total            int64          `json:"total"`
 }
 
 func (c commerceTx) changeSale(id int64, kind string, input commerceInput) error {
 	var version int
 	var payment string
 	var data []byte
-	var discount int64
-	err := c.tx.QueryRowContext(c.ctx, `SELECT version,payment,lines,discount FROM sales WHERE id=$1 FOR UPDATE`, id).
-		Scan(&version, &payment, &data, &discount)
+	var discount, client, spent, earned, rate int64
+	err := c.tx.QueryRowContext(c.ctx, `SELECT version,payment,lines,discount,coalesce(client_id,0),bonus_remaining,earned_remaining,earn_percent FROM sales WHERE id=$1 FOR UPDATE`, id).
+		Scan(&version, &payment, &data, &discount, &client, &spent, &earned, &rate)
 	if err != nil {
 		return err
 	}
@@ -157,6 +193,31 @@ func (c commerceTx) changeSale(id int64, kind string, input commerceInput) error
 		} else {
 			event.Refund = prorate(previous, returnedUnits, units)
 		}
+		if client != 0 {
+			if err := c.expireBonuses(); err != nil {
+				return err
+			}
+			settings, err := c.loyaltySettings()
+			if err != nil {
+				return err
+			}
+			restored, canceled := bonusReturn(spent, earned, event.Refund, previous, returnedUnits, units)
+			if restored*100 > event.Refund {
+				event.Refund = restored * 100
+			}
+			event.BonusRestored = restored
+			cash := event.Refund - restored*100
+			event.CashRefund = &cash
+			event.BonusEarnedDelta = -canceled
+			if err := c.restoreBonuses(client, id, restored, settings.ExpiryDays != nil); err != nil {
+				return err
+			}
+			if err := c.reverseBonuses(client, id, canceled); err != nil {
+				return err
+			}
+			spent -= restored
+			earned -= canceled
+		}
 		gross -= returnedGross
 		event.Total = previous - event.Refund
 		if kind == "adjustment" {
@@ -168,6 +229,7 @@ func (c commerceTx) changeSale(id int64, kind string, input commerceInput) error
 			lines = append(lines, added...)
 			gross += newGross
 			event.Total += newGross
+			beforeAdjustment := event.Total - newGross
 			if input.Total != nil {
 				event.Total = *input.Total
 			}
@@ -177,6 +239,30 @@ func (c commerceTx) changeSale(id int64, kind string, input commerceInput) error
 			if len(lines) > 400 || gross > maxCommerceTotal || event.Total < 0 || event.Total > maxCommerceTotal ||
 				(units-returnedUnits+countUnits(added) == 0 && event.Total != 0) {
 				return invalid("Проверьте итог корректировки и количество позиций")
+			}
+			if client != 0 && event.Total != beforeAdjustment {
+				settings, err := c.loyaltySettings()
+				if err != nil {
+					return err
+				}
+				extraRestore := max(int64(0), spent-event.Total/100)
+				if err := c.restoreBonuses(client, id, extraRestore, settings.ExpiryDays != nil); err != nil {
+					return err
+				}
+				spent -= extraRestore
+				event.BonusRestored += extraRestore
+				nextEarned := prorate(event.Total-spent*100, rate, 10000)
+				change := nextEarned - earned
+				if change > 0 {
+					err = c.earnBonuses(client, id, change, settings.ExpiryDays, "adjust_earn")
+				} else {
+					err = c.reverseBonuses(client, id, -change)
+				}
+				if err != nil {
+					return err
+				}
+				earned = nextEarned
+				event.BonusEarnedDelta += change
 			}
 		}
 		discount = gross - event.Total
@@ -189,8 +275,8 @@ func (c commerceTx) changeSale(id int64, kind string, input commerceInput) error
 	if err != nil {
 		return err
 	}
-	if _, err := c.tx.ExecContext(c.ctx, `UPDATE sales SET lines=$2,payment=$3,discount=$4,version=version+1 WHERE id=$1`,
-		id, updated, payment, discount); err != nil {
+	if _, err := c.tx.ExecContext(c.ctx, `UPDATE sales SET lines=$2,payment=$3,discount=$4,bonus_remaining=$5,earned_remaining=$6,version=version+1 WHERE id=$1`,
+		id, updated, payment, discount, spent, earned); err != nil {
 		return err
 	}
 	_, err = c.tx.ExecContext(c.ctx, `INSERT INTO sale_events(sale_id,request_id,kind,author_id,delta,details)
@@ -232,4 +318,17 @@ func (c commerceTx) returnProduct(line saleLine, quantity int64) (int64, error) 
 		quantity -= restored
 	}
 	return cost, nil
+}
+
+func bonusReturn(spent, earned, refund, total, returnedUnits, units int64) (int64, int64) {
+	if returnedUnits == units {
+		return spent, earned
+	}
+	if total == 0 {
+		return 0, prorate(earned, returnedUnits, units)
+	}
+	restored := prorate(spent, refund, total)
+	// Keep the outstanding bonus tender within the value of the remaining sale.
+	restored = max(restored, spent-(total-refund)/100)
+	return restored, prorate(earned, refund, total)
 }
