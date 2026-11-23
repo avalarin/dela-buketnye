@@ -39,8 +39,24 @@ func TestAccessLifecycle(t *testing.T) {
 	if _, err := db.Exec("INSERT INTO products(name,category) VALUES ('Existing product','flower')"); err != nil {
 		t.Fatal(err)
 	}
+	if err := goose.UpTo(db, ".", 5); err != nil {
+		t.Fatal(err)
+	}
+	if err := resetSuperadmin(context.Background(), db, "previous@example.test", strings.NewReader("previous-test-password")); err != nil {
+		t.Fatal(err)
+	}
+	var oldSale int64
+	if err := db.QueryRow(`INSERT INTO sales(payment,total,cost,lines,author_id,created_at)
+ SELECT 'cash',12500,6000,'[]',id,'2023-03-10T10:00:00Z' FROM users RETURNING id`).Scan(&oldSale); err != nil {
+		t.Fatal(err)
+	}
 	if err := goose.Up(db, "."); err != nil {
 		t.Fatal(err)
+	}
+	var legacySale bool
+	if err := db.QueryRow(`SELECT total=12500 AND cost=6000 AND client_id IS NULL AND bonus_spent=0
+ AND bonus_remaining=0 AND bonus_earned=0 FROM sales WHERE id=$1`, oldSale).Scan(&legacySale); err != nil || !legacySale {
+		t.Fatalf("migration altered legacy sale: %v", err)
 	}
 	if err := goose.Up(db, "."); err != nil {
 		t.Fatal(err)
@@ -121,6 +137,11 @@ func TestAccessLifecycle(t *testing.T) {
 	call("GET", "/api/shop", nil, staff, 403)
 	t.Run("commerce", func(t *testing.T) {
 		testCommerce(t, db, func(method, path string, input any, session *http.Cookie) *httptest.ResponseRecorder {
+			return request(method, path, input, session, s.origin)
+		}, root, staff)
+	})
+	t.Run("loyalty", func(t *testing.T) {
+		testLoyalty(t, db, func(method, path string, input any, session *http.Cookie) *httptest.ResponseRecorder {
 			return request(method, path, input, session, s.origin)
 		}, root, staff)
 	})

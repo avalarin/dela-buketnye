@@ -88,7 +88,9 @@ type returnChoice struct {
 }
 
 type commerceInput struct {
-	RequestID string `json:"request_id"`
+	RequestID  string `json:"request_id"`
+	ClientID   int64  `json:"client_id,omitempty"`
+	BonusSpend int64  `json:"bonus_spend,omitempty"`
 	assemblyInput
 	disposition
 	Payment string         `json:"payment"`
@@ -182,7 +184,7 @@ func (s *server) commerce(action string) func(http.ResponseWriter, *http.Request
 func (c commerceTx) execute(action string, id int64, input commerceInput) (int64, error) {
 	// Serialize commerce transactions within this environment, including idempotency checks.
 	// Batch updates also acquire row locks shared with warehouse writeoffs.
-	if _, err := c.tx.ExecContext(c.ctx, `SELECT pg_advisory_xact_lock(hashtextextended(current_schema()||':commerce',0))`); err != nil {
+	if err := c.lockCommerce(); err != nil {
 		return 0, err
 	}
 	payload, err := json.Marshal(struct {
@@ -210,6 +212,9 @@ func (c commerceTx) execute(action string, id int64, input commerceInput) (int64
 		return 0, err
 	}
 
+	if action != "sale" && (input.ClientID != 0 || input.BonusSpend != 0) {
+		return 0, invalid("Клиента и бонусы можно указать при проведении продажи")
+	}
 	// Use the same product lock order as receipt posting.
 	var productIDs []int64
 	if action == "assembly" {
