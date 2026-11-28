@@ -255,9 +255,14 @@ func (c commerceTx) restoreBonuses(client, sale, amount int64, expiryEnabled boo
 }
 
 var clientPhone = regexp.MustCompile(`^[0-9]{10,15}$`)
+var clientPhoneFragment = regexp.MustCompile(`^[0-9]+$`)
+
+func stripPhoneFormatting(phone string) string {
+	return strings.NewReplacer("+", "", " ", "", "-", "", "(", "", ")", "").Replace(strings.TrimSpace(phone))
+}
 
 func normalizePhone(phone string) string {
-	phone = strings.NewReplacer("+", "", " ", "", "-", "", "(", "", ")", "").Replace(strings.TrimSpace(phone))
+	phone = stripPhoneFormatting(phone)
 	if len(phone) == 10 {
 		return "7" + phone
 	}
@@ -279,12 +284,35 @@ func (s *server) loyaltyRoutes(mux *http.ServeMux) {
 
 func (s *server) clients(w http.ResponseWriter, r *http.Request, _ user) {
 	if r.Method == "GET" && !r.URL.Query().Has("phone") {
-		s.stockList(w, r, `SELECT coalesce(jsonb_agg(list ORDER BY name,id),'[]') FROM (
+		query := strings.TrimSpace(r.URL.Query().Get("q"))
+		if r.URL.Query().Has("q") && (query == "" || utf8.RuneCountInString(query) > 120 || strings.ContainsRune(query, 0)) {
+			fail(w, 400, "Введите имя или часть номера телефона")
+			return
+		}
+		phone := stripPhoneFormatting(query)
+		if !clientPhoneFragment.MatchString(phone) {
+			phone = ""
+		}
+		var results []byte
+		err := s.db.QueryRowContext(r.Context(), `SELECT
+ CASE WHEN $1 <> '' AND count(*) > 10 THEN NULL
+ ELSE coalesce(jsonb_agg(list ORDER BY name,id),'[]') END
+ FROM (
  SELECT c.id,c.name,c.phone,coalesce(b.balance,0)-c.debt AS balance
  FROM clients c LEFT JOIN (
  SELECT client_id,sum(remaining) AS balance FROM bonus_lots
  WHERE remaining>0 AND (expires_at IS NULL OR expires_at>statement_timestamp()) GROUP BY client_id
- ) b ON b.client_id=c.id) list`)
+ ) b ON b.client_id=c.id
+ WHERE $1 = '' OR ($2 <> '' AND strpos(c.phone,$2) > 0)
+ OR ($2 = '' AND strpos(lower(c.name),lower($1)) > 0)
+ LIMIT CASE WHEN $1 <> '' THEN 11 END) list`, query, phone).Scan(&results)
+		if err != nil {
+			internal(w, err)
+		} else if results == nil {
+			fail(w, 422, "Найдено больше 10 клиентов. Уточните запрос")
+		} else {
+			reply(w, 200, json.RawMessage(results))
+		}
 		return
 	}
 	var name, phone string

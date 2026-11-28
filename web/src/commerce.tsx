@@ -21,7 +21,7 @@ type Recipe = {id: number; name: string; fee: number; components: Component[]}
 type Assembly = {recipe_id: number; name: string; fee: number; price: number | null; recommendation?: number; components: Component[]}
 type Bouquet = {id: number; name: string; price: number; cost: number; recommendation: number; fee: number; components: Allocation[]}
 type SaleLine = {name: string; quantity: number; returned: number; price: number; cost: number; bouquet_id?: number; allocations: Allocation[]}
-type SaleChoice = Component | {bouquet_id: number; quantity: number} | {assembly: Assembly; quantity: number}
+type SaleChoice = (Component | {bouquet_id: number; quantity: number} | {assembly: Assembly; quantity: number}) & {unit_price?: number}
 type SaleEvent = {id: number; kind: string; author: string; created_at: string; delta: number; details: {
   previous_payment?: string; payment?: string; comment?: string; returns?: ReturnChoice[]; added?: SaleLine[]
   bonus_restored?: number; cash_refund?: number; bonus_earned_delta?: number; refund: number; returned_cost: number; total: number; previous_total: number
@@ -33,6 +33,7 @@ type ReturnChoice = Disposition & {line: number; quantity: number}
 type Save = (endpoint: string, body: object, success: string, next?: string, method?: string) => Promise<boolean>
 
 const paymentLabels: Record<string, string> = {kaspi: 'Kaspi', card: 'Карта', cash: 'Наличные'}
+const maxSaleTotal = 1_000_000_000_000_000
 const eventLabels: Record<string, string> = {payment: 'Способ оплаты', return: 'Возврат', adjustment: 'Корректировка'}
 const outcomeLabels: Record<string, string> = {display: 'Вернуть на витрину', dismantle: 'Разобрать', discard: 'Списать целиком'}
 const options = (items: Record<string, string>) => Object.entries(items).map(([value, label]) => ({value, label}))
@@ -451,11 +452,15 @@ function latestChoice(choice: SaleChoice, model: Model): SaleChoice {
   return {...choice, assembly: {...assembly, recommendation: assemblyPrice(assembly.components, assembly.fee, model.products)}}
 }
 
-function cartPrice(item: Cart, model: Model) {
+function baseCartPrice(item: Cart, model: Model) {
   const choice = item.choice
   if ('product_id' in choice) return model.products.find(p => p.id === choice.product_id)?.retail ?? 0
   if ('bouquet_id' in choice) return model.bouquets.find(b => b.id === choice.bouquet_id)?.price ?? 0
   return choice.assembly.price ?? assemblyPrice(choice.assembly.components, choice.assembly.fee, model.products)
+}
+
+function cartPrice(item: Cart, model: Model) {
+  return item.choice.unit_price ?? baseCartPrice(item, model)
 }
 
 function cartTotal(cart: Cart[], model: Model) {
@@ -486,8 +491,28 @@ function cartValid(cart: Cart[], model: Model) {
   })
 }
 
-function CartEditor({cart, setCart, model, onEditBouquet}: {
+function SalePriceEditor({item, model, onSave, onClose}: {
+  item: Cart; model: Model; onSave: (price?: number) => void; onClose: () => void
+}) {
+  const [value, setValue] = useState(() => String(cartPrice(item, model) / 100))
+  const price = cents(value, maxSaleTotal)
+  return <Dialog title={`Цена в продаже · ${item.name}`} onDismiss={onClose}>
+    <form className="stack" onSubmit={event => {
+      event.preventDefault()
+      if (Number.isFinite(price)) onSave(price)
+    }}>
+      <p>Исходная цена за единицу {money(baseCartPrice(item, model))}</p>
+      <Amount label="Цена за единицу, ₸" value={value} onChange={setValue} required max={maxSaleTotal} />
+      <div className="actions"><Button type="submit" disabled={!Number.isFinite(price)}>Применить</Button>
+        {item.choice.unit_price !== undefined && <Button variant="outline" onClick={() => onSave()}>Вернуть исходную цену</Button>}
+        <Button variant="outline" onClick={onClose}>Отмена</Button></div>
+    </form>
+  </Dialog>
+}
+
+function CartEditor({cart, setCart, model, onEditBouquet, onEditPrice}: {
   cart: Cart[]; setCart: (cart: Cart[]) => void; model: Model; onEditBouquet?: (id: string, assembly: Assembly) => void
+  onEditPrice?: (item: Cart) => void
 }) {
   const [query, setQuery] = useState('')
   const search = useRef<HTMLInputElement>(null)
@@ -532,6 +557,9 @@ function CartEditor({cart, setCart, model, onEditBouquet}: {
             <BatchEditor part={choice} batches={model.batches} onChange={batches => setChoice({...choice, batches})} />
           </>}
           <p>{money(cartPrice(item, model) * (choice.quantity || 0))}</p>
+          {onEditPrice && <Button variant="outline" onClick={() => onEditPrice(item)}>
+            {choice.unit_price === undefined ? 'Изменить цену' : `Цена за единицу ${money(choice.unit_price)} · Изменить`}
+          </Button>}
           {'assembly' in choice && onEditBouquet && <Button variant="outline"
             onClick={() => onEditBouquet(item.id, choice.assembly)}>Редактировать букет</Button>}
           <Button variant="outline" onClick={() => {setCart(cart.filter(line => line.id !== item.id)); search.current?.focus()}}>
@@ -582,6 +610,7 @@ function Checkout({model, busy, error, save, onCancel, clearError, userId, draft
     persist(cart, next)
   }
   const [editor, setEditor] = useState<{id: string; draft: Assembly} | 'new'>()
+  const [priceItem, setPriceItem] = useState<Cart>()
   const [validation, setValidation] = useState('')
   const [confirmCancel, setConfirmCancel] = useState(false)
   const assemblies = cart.flatMap(({id, choice}) => 'assembly' in choice ? [{id, assembly: choice.assembly}] : [])
@@ -620,15 +649,17 @@ function Checkout({model, busy, error, save, onCancel, clearError, userId, draft
       <BouquetEditor model={model} draft={editing?.draft} template={false} busy={busy} error={error}
         onCancel={() => setEditor(undefined)} onSave={assembly => {
           const item: Cart = {id: editing?.id ?? crypto.randomUUID(), name: assembly.name, choice: {assembly, quantity: 1}}
-          changeCart(editing ? cart.map(line => line.id === editing.id ? item : line) : [...cart, item])
+          changeCart(editing ? cart.map(line => line.id === editing.id
+            ? {...item, choice: {...item.choice, unit_price: line.choice.unit_price}} : line) : [...cart, item])
           setValidation('')
           setEditor(undefined)
         }} /></>
   }
 
   const total = cartTotal(cart, model)
+  const totalValid = Number.isSafeInteger(total) && total >= 0 && total <= maxSaleTotal
   const rate = (amount: number, percent: number) => Number(BigInt(amount) * BigInt(percent) / 10000n)
-  const maxBonus = loyalty ? Math.max(0, Math.min(client?.balance ?? 0, rate(total, loyalty.spend_percent))) : 0
+  const maxBonus = loyalty && totalValid ? Math.max(0, Math.min(client?.balance ?? 0, rate(total, loyalty.spend_percent))) : 0
   const spent = Number(bonus)
   const bonusValid = Number.isSafeInteger(spent) && spent >= 0 && spent <= maxBonus
   const cash = total - (bonusValid ? spent * 100 : 0)
@@ -650,6 +681,10 @@ function Checkout({model, busy, error, save, onCancel, clearError, userId, draft
         setValidation('Проверьте наличие позиций, распределение по партиям и способ оплаты')
         return
       }
+      if (!totalValid) {
+        setValidation('Сумма продажи слишком велика')
+        return
+      }
       if (!bonusValid || (clientId && (!loyalty || client?.id !== clientId || loyaltyError))) {
         setValidation('Проверьте клиента, доступный баланс и лимит бонусов')
         return
@@ -663,7 +698,8 @@ function Checkout({model, busy, error, save, onCancel, clearError, userId, draft
       })
     }}>
       {pendingSale ? <p role="status">Результат предыдущего проведения неизвестен. Повторите запрос, чтобы уточнить статус.</p> : <>
-      <CartEditor cart={cart} setCart={changeCart} model={model} onEditBouquet={(id, draft) => setEditor({id, draft})} />
+      <CartEditor cart={cart} setCart={changeCart} model={model} onEditBouquet={(id, draft) => setEditor({id, draft})}
+        onEditPrice={busy ? undefined : setPriceItem} />
       <Button variant="outline" disabled={busy || cart.length >= 40} onClick={() => setEditor('new')}>Собрать букет</Button>
       <p className="sale-total">Итого {money(total)}</p>
       <div className="actions"><Button variant="outline" disabled={busy} onClick={() => setPicker(true)}>
@@ -677,7 +713,7 @@ function Checkout({model, busy, error, save, onCancel, clearError, userId, draft
           <p><a href={`/clients/${client.id}`} target="_blank" rel="noreferrer">{client.name}</a> · Баланс {client.balance} бонусов</p>
           <label>Бонусов к списанию<input type="number" min={0} max={maxBonus} step={1} value={bonus}
             onChange={event => {setBonus(event.target.value); persist(cart, payment, clientId, event.target.value)}} /></label>
-          <p>Доступно к списанию {maxBonus} · Начисление {rate(cash, loyalty.earn_percent)} бонусов</p>
+          <p>Доступно к списанию {maxBonus} · Начисление {totalValid ? rate(cash, loyalty.earn_percent) : '—'} бонусов</p>
           <p className="sale-total">К оплате деньгами {money(cash)}</p>
         </>)}
       <Payment payment={payment} onChange={changePayment} />
@@ -686,6 +722,11 @@ function Checkout({model, busy, error, save, onCancel, clearError, userId, draft
       <div className="actions"><Button type="submit" disabled={busy}>{pendingSale ? 'Повторить проведение' : 'Завершить продажу'}</Button>
         <Button variant="outline" disabled={busy || !!pendingSale} onClick={cancelSale}>Отмена</Button></div>
     </form>
+    {priceItem && <SalePriceEditor item={priceItem} model={model} onClose={() => setPriceItem(undefined)} onSave={unit_price => {
+      changeCart(cart.map(line => line.id === priceItem.id ? {...line, choice: {...line.choice, unit_price}} : line))
+      setValidation('')
+      setPriceItem(undefined)
+    }} />}
     {picker && <ClientPicker request={request} timezone={model.timezone} onClose={() => setPicker(false)} onPick={chosen => {
       setClientId(chosen.id); setClient(chosen); setBonus(''); setLoyaltyError(''); setValidation('')
       setLoyaltyRefresh(count => count + 1); persist(cart, payment, chosen.id, ''); setPicker(false)

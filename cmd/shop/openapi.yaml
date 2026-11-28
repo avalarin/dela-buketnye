@@ -464,12 +464,16 @@ paths:
         '409': {description: Конфликт состояния или идентификатора запроса}
   /api/clients:
     get:
-      summary: Список клиентов с балансом или поиск по телефону
+      summary: Список клиентов с балансом или поиск клиента
       parameters:
         - {in: query, name: phone, required: false, schema: {type: string}}
+        - in: query
+          name: q
+          description: Фрагмент телефона в любой части номера или фрагмент имени без учёта регистра. При наличии phone применяется точный поиск.
+          schema: {type: string, minLength: 1, maxLength: 120}
       responses:
         '200':
-          description: Список клиентов без фильтра, идентификатор клиента или null при поиске
+          description: Список клиентов для q или без параметров. Для phone возвращается идентификатор клиента или null.
           content:
             application/json:
               schema:
@@ -479,6 +483,7 @@ paths:
                   - {type: array, items: {$ref: '#/components/schemas/ClientSummary'}}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {description: Найдено больше 10 клиентов. Уточните запрос.}
     post:
       summary: Создать карточку клиента
       requestBody:
@@ -757,6 +762,12 @@ components:
             salvage: {type: array, items: {$ref: '#/components/schemas/BatchChoice'}}
     PaymentMethod: {type: string, enum: [kaspi, card, cash]}
     SaleChoice:
+      properties:
+        unit_price:
+          description: Ручная цена единицы в сотых тенге для этой позиции продажи. При отсутствии берётся исходная цена.
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 1000000000000000
       oneOf:
         - {$ref: '#/components/schemas/AssemblyComponent'}
         - type: object
