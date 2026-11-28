@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"sync"
 	"testing"
 )
@@ -60,6 +61,20 @@ func testLoyalty(t *testing.T, db *sql.DB, request func(string, string, any, *ht
 	}
 	client := id("POST", "/api/clients", object{"name": "Тестовый клиент", "phone": "8 (700) 000-00-00"}, seller)
 	want(id("GET", "/api/clients?phone=%2B77000000000", nil, seller), client)
+	otherClient := id("POST", "/api/clients", object{"name": "Другой покупатель", "phone": "77010000000"}, seller)
+	var matches []struct{ ID int64 }
+	call("GET", "/api/clients?q=0000", nil, seller, 200, &matches)
+	want(int64(len(matches)), 2)
+	want(matches[0].ID, otherClient)
+	want(matches[1].ID, client)
+	call("GET", "/api/clients?q="+url.QueryEscape("(701) 00"), nil, seller, 200, &matches)
+	want(int64(len(matches)), 1)
+	want(matches[0].ID, otherClient)
+	call("GET", "/api/clients?q="+url.QueryEscape("  КЛИЕНТ  "), nil, seller, 200, &matches)
+	want(int64(len(matches)), 1)
+	want(matches[0].ID, client)
+	call("GET", "/api/clients?q=7777", nil, seller, 200, &matches)
+	want(int64(len(matches)), 0)
 	call("POST", "/api/clients", object{"name": "Дубликат", "phone": "7000000000"}, seller, 409, nil)
 	call("GET", "/api/clients", nil, nil, 401, nil)
 	call("PUT", "/api/loyalty", settings(5, 20, 10, false), seller, 403, nil)
@@ -176,9 +191,19 @@ func testLoyalty(t *testing.T, db *sql.DB, request func(string, string, any, *ht
 			break
 		}
 	}
-	if len(clients) != 2 || !foundDebtClient {
+	if len(clients) != 3 || !foundDebtClient {
 		t.Fatalf("unexpected client list: %+v", clients)
 	}
+	for i := range 10 {
+		id("POST", "/api/clients", object{"name": fmt.Sprintf("Группа проверки %d", i), "phone": fmt.Sprintf("77987654%03d", i)}, seller)
+	}
+	call("GET", "/api/clients?q=987654", nil, seller, 200, &matches)
+	want(int64(len(matches)), 10)
+	id("POST", "/api/clients", object{"name": "Группа проверки 10", "phone": "77987654010"}, seller)
+	call("GET", "/api/clients?q=987654", nil, seller, 422, nil)
+	call("GET", "/api/clients?q="+url.QueryEscape("Группа проверки"), nil, seller, 422, nil)
+	call("GET", "/api/clients", nil, seller, 200, &clients)
+	want(int64(len(clients)), 14)
 	call("PUT", "/api/loyalty", settings(5, 20, 5, false), admin, 200, nil)
 	id("POST", "/api/sales", sale(debtClient, 0, 1), seller)
 	want(balance(debtClient), 0)

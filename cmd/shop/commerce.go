@@ -63,6 +63,7 @@ type saleChoice struct {
 	component
 	BouquetID int64          `json:"bouquet_id"`
 	Assembly  *assemblyInput `json:"assembly"`
+	UnitPrice *int64         `json:"unit_price,omitempty"`
 }
 
 type saleLine struct {
