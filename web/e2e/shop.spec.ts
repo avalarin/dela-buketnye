@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, type Page } from '@playwright/test'
 import { test } from './test'
-import { owner, loginEmail, loginPassword, submitLogin, shop, signIn } from './session'
+import { owner, loginEmail, loginPassword, submitLogin, dashboard, signIn } from './session'
 
 async function openUsers(page: Page) {
   await page.getByRole('link', {name: 'Пользователи', exact: true}).click()
@@ -17,8 +17,8 @@ test.describe('Вход', () => {
   test('успешный вход сохраняет сеанс после перезагрузки', async ({page}) => {
     await signIn(page)
     await page.reload()
-    await expect(shop(page)).toBeVisible()
-    await expect(page.getByRole('banner')).toContainText(owner.email)
+    await expect(dashboard(page)).toBeVisible()
+    await expect(page.getByRole('complementary', {name: 'Меню магазина'})).toContainText(owner.email)
   })
 
   test('пустая форма показывает ошибки обязательных полей', async ({page}) => {
@@ -53,7 +53,7 @@ test.describe('Вход', () => {
     await loginPassword(page).fill('incorrect-password')
     await submitLogin(page).click()
     await expect(page.getByRole('alert')).toHaveText('Неверный email или пароль')
-    await expect(shop(page)).toHaveCount(0)
+    await expect(dashboard(page)).toHaveCount(0)
   })
 
   test('выход завершает сеанс', async ({page}) => {
@@ -69,6 +69,7 @@ test.describe('Вход', () => {
 test.describe('Настройки магазина', () => {
   test('изменение часового пояса сохраняется после перезагрузки', async ({page}) => {
     await signIn(page)
+    await page.getByRole('navigation').getByRole('link', {name: 'Магазин', exact: true}).click()
     const edit = page.getByRole('button', {name: 'Изменить настройки'})
     await edit.click()
     const dialog = page.getByRole('dialog', {name: 'Настройки магазина'})
@@ -144,4 +145,27 @@ test.describe('Управление пользователями', () => {
     await signIn(page, {email, password: 'новый🌷'})
     await expect(page.getByText('Администратор', {exact: true})).toBeVisible()
   })
+})
+
+test('период обзора использует дату магазина и допускает повтор отчёта', async ({page}) => {
+  await page.clock.setFixedTime(new Date('2026-11-22T21:00:00Z'))
+  await page.route('**/api/stock/timezone', route => route.fulfill({json: {timezone: 'Asia/Almaty'}}))
+  let calls = 0
+  await page.route('**/api/reports?*', route => {
+    calls++
+    return calls === 1 ? route.fulfill({status: 503, json: {error: 'Отчёт временно недоступен'}})
+      : route.fulfill({json: {revenue: 100, checks: 0, average: null}})
+  })
+  const initial = page.waitForRequest(request => request.url().includes('/api/reports?from=2026-11-23&to=2026-11-23'))
+  await signIn(page)
+  await initial
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('region', {name: 'Остатки'}).getByRole('table')).toBeVisible()
+  await page.getByRole('button', {name: 'Повторить', exact: true}).click()
+  await expect(page.getByText('Средний чек', {exact: true})).toBeVisible()
+  const week = page.waitForRequest(request => request.url().includes('/api/reports?from=2026-11-17&to=2026-11-23'))
+  await choose(page, 'Период продаж', 'Последние 7 дней')
+  await week
+  await expect(page.getByText('Выручка', {exact: true})).toBeVisible()
+  expect(calls).toBe(3)
 })

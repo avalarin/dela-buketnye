@@ -12,6 +12,8 @@ import { Categories } from './categories'
 import { Stock, stockPages } from './stock'
 import { Commerce, commercePages } from './commerce'
 import type { StockPage } from './stock'
+import { Dashboard } from './dashboard'
+import { RouteLink } from './components/route-link'
 import './style.css'
 
 type Role = 'seller' | 'admin' | 'superadmin'
@@ -291,7 +293,7 @@ function Staff({request}: {request: typeof api}) {
 
 function currentPath() {
   // Support bookmarks from releases that used hash routing.
-  return location.pathname === '/' && location.hash ? '/' + location.hash.slice(1) : location.pathname
+  return location.pathname === '/' && location.hash ? '/' + location.hash.slice(1) : location.pathname + location.search
 }
 
 function Workspace({user, onSessionEnd}: {user: User; onSessionEnd: () => void}) {
@@ -299,7 +301,11 @@ function Workspace({user, onSessionEnd}: {user: User; onSessionEnd: () => void})
   useEffect(() => {
     const update = () => setRoute(currentPath())
     window.addEventListener('popstate', update)
-    return () => window.removeEventListener('popstate', update)
+    window.addEventListener('hashchange', update)
+    return () => {
+      window.removeEventListener('popstate', update)
+      window.removeEventListener('hashchange', update)
+    }
   }, [])
 
   const admin = user.role !== 'seller'
@@ -307,37 +313,34 @@ function Workspace({user, onSessionEnd}: {user: User; onSessionEnd: () => void})
     ? [['shop', 'Магазин'], ['loyalty', 'Бонусная программа'], ['categories', 'Категории товаров'], ...(user.role === 'superadmin' ? [['staff', 'Пользователи']] : [])]
     : []
   const warehousePages = Object.entries(stockPages).filter(([key]) => key !== 'receipts' || admin)
-  const [, section, ...segments] = route.split('/')
+  const [pathname, query = ''] = route.split(/\?(.*)/s)
+  const [, section, ...segments] = pathname.split('/')
   const subpage = segments.filter(Boolean).join('/')
   const sellingPages = [...Object.entries(commercePages), ['clients', 'Клиенты']]
   const reportPages = admin ? [['reports', 'Отчёты']] : []
-  const page = [...settingsPages, ...warehousePages, ...sellingPages, ...reportPages].some(([key]) => key === section)
-    ? section : admin ? 'shop' : 'products'
+  const pages = [...settingsPages, ...warehousePages, ...sellingPages, ...reportPages]
+  const page = !section || pages.some(([key]) => key === section) ? section : admin ? 'shop' : 'products'
   const selling = page in commercePages
   const path = '/' + page + ((page === 'receipts' || page === 'clients' || selling) && subpage ? '/' + subpage : '')
+  const canonical = path + (query ? '?' + query : '')
 
   function navigate(value: string, replace = false) {
     const next = '/' + value
-    if (location.pathname === next && !location.hash) return
+    if (currentPath() === next && !location.hash) return
     if (replace) history.replaceState(null, '', next)
     else history.pushState(null, '', next)
     setRoute(next)
   }
 
   useEffect(() => {
-    if (location.pathname === path && !location.hash) return
-    history.replaceState(null, '', path + location.search)
-    setRoute(path)
-  }, [path, route])
+    if (location.pathname + location.search === canonical && !location.hash) return
+    history.replaceState(null, '', canonical)
+    setRoute(canonical)
+  }, [canonical, route])
 
   function navigationLink([key, label]: string[]) {
-    const active = page === key
-    return <a key={key} className={`button ${active ? 'button-primary' : 'button-outline'}`} href={'/' + key}
-      aria-current={active ? 'page' : undefined} onClick={event => {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-        event.preventDefault()
-        navigate(key)
-      }}>{label}</a>
+    return <RouteLink key={key} className="nav-link" href={'/' + key} navigate={navigate}
+      aria-current={page === key ? 'page' : undefined}>{label}</RouteLink>
   }
   const [error, setError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
@@ -361,28 +364,34 @@ function Workspace({user, onSessionEnd}: {user: User; onSessionEnd: () => void})
     try { await request('logout', 'POST'); onSessionEnd() }
     catch (e) { setError((e as Error).message); setLoggingOut(false) }
   }
-  return <>
-    <header className="top"><Brand /><div className="identity"><span>{user.email}<small>{names[user.role]}</small></span>
-      <Button variant="outline" onClick={logout} disabled={loggingOut}>Выйти</Button></div></header>
-    <main className="workspace">
+  return <div className="app-shell">
+    <aside className="sidebar" aria-label="Меню магазина">
+      <Brand />
       <nav aria-label="Разделы приложения">
-        {admin && <><p>Настройки</p>{settingsPages.map(navigationLink)}</>}
-        <p>Продажи</p>
+        {navigationLink(['', 'Главная'])}
+        <p>Работа магазина</p>
         {sellingPages.map(navigationLink)}
-        <p>Склад</p>
+        <p>Учёт</p>
         {warehousePages.map(navigationLink)}
         {reportPages.map(navigationLink)}
+        {admin && <><p>Настройки</p>{settingsPages.map(navigationLink)}</>}
       </nav>
-      <div><ErrorMessage message={error} />
-        {page === 'staff' ? <Staff request={request} /> : page === 'categories' ? <Categories request={request} /> : page === 'shop'
+      <div className="identity"><span>{user.email}<small>{names[user.role]}</small></span>
+        <Button variant="outline" onClick={logout} disabled={loggingOut}>Выйти</Button></div>
+    </aside>
+    <div className="app-content">
+      <header className="workspace-header">{pages.find(([key]) => key === page)?.[1] ?? 'Главная'}</header>
+      <main className="workspace"><ErrorMessage message={error} />
+        {page === '' ? <Dashboard request={request} admin={admin} query={query} navigate={navigate} />
+          : page === 'staff' ? <Staff request={request} /> : page === 'categories' ? <Categories request={request} /> : page === 'shop'
           ? <Shop request={request} />
           : page === 'clients' ? <Clients key={subpage} id={subpage} request={request} navigate={navigate} />
           : page === 'loyalty' ? <Loyalty request={request} /> : page === 'reports' ? <Reports request={request} />
           : selling ? <Commerce key={page} userId={user.id} page={page as keyof typeof commercePages} subpage={subpage} request={request} admin={admin} navigate={navigate} />
-          : <Stock key={page} page={page as StockPage} request={request} admin={admin} draftRoute={page === 'receipts' ? subpage : undefined} navigate={navigate} />}
-      </div>
-    </main>
-  </>
+          : <Stock key={page} page={page as StockPage} request={request} admin={admin} query={query} draftRoute={page === 'receipts' ? subpage : undefined} navigate={navigate} />}
+      </main>
+    </div>
+  </div>
 }
 
 function App() {

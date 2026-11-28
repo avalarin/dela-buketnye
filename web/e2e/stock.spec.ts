@@ -86,6 +86,7 @@ test('накладная с двумя строками, сохранённая 
   await signIn(page)
   const initial = await (await page.request.get('/api/shop')).json()
   try {
+    await nav(page, 'Магазин')
     if (initial.markup !== '75') {
       await button(page, 'Изменить настройки').click()
       await field(page, 'Общая наценка, %').fill('75')
@@ -198,7 +199,12 @@ test('продавец списывает партию с фото и недос
   expect((await page.request.post('/api/users', {headers: origin(page), data: {email, password, role: 'seller'}})).status()).toBe(201)
   await button(page, 'Выйти').click()
   await signIn(page, {email, password})
-  await expect(page).toHaveURL(/\/products$/)
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole('heading', {name: 'Обзор магазина'})).toBeVisible()
+  await expect(page.getByRole('button', {name: 'Новая продажа'})).toBeVisible()
+  await expect(page.getByRole('button', {name: 'Новая накладная'})).toHaveCount(0)
+  await expect(page.getByRole('button', {name: 'Новый рецепт'})).toHaveCount(0)
+  await expect(page.getByText('Выручка', {exact: true})).toHaveCount(0)
   const navigation = page.getByRole('navigation')
   await expect(navigation.getByText('Настройки', {exact: true})).toHaveCount(0)
   await expect(navigation.getByRole('link', {name: 'Магазин'})).toHaveCount(0)
@@ -419,4 +425,51 @@ test('прямая ссылка на накладную сохраняется �
   await page.goto('/#receipts/new')
   await expect(page).toHaveURL(/\/receipts\/new$/)
   expect((await page.request.get('/assets/missing-file.js')).status()).toBe(404)
+})
+
+test('главная переносит фильтры в остатки и открывает партии товара', async ({page}) => {
+  await signIn(page)
+  const tag = randomUUID().slice(0, 8)
+  const zero = 'Роза без партии ' + tag
+  const five = 'Роза пять ' + tag
+  const six = 'Роза шесть ' + tag
+  expect((await page.request.post('/api/products', {
+    headers: origin(page), data: {name: zero, category: 'flower'},
+  })).ok()).toBeTruthy()
+  for (const [name, quantity] of [[five, 5], [six, 6]] as const) {
+    const {post} = await productAndReceipt(page, name, quantity)
+    expect((await post()).ok()).toBeTruthy()
+  }
+  await page.reload()
+  await expect(button(page, 'Новая накладная')).toBeVisible()
+  await expect(button(page, 'Новый рецепт')).toBeVisible()
+  await expect(page.getByText('Выручка', {exact: true})).toBeVisible()
+  const stock = page.getByRole('region', {name: 'Остатки'})
+  await field(page, 'Поиск товара').fill(tag)
+  await page.getByRole('checkbox', {name: 'Низкий остаток', exact: true}).check()
+  await expect(stock.getByText('Найдено позиций: 2')).toBeVisible()
+  await expect(row(page, zero)).toContainText('Нет в наличии')
+  await expect(row(page, five)).toContainText('5 шт.')
+  await expect.poll(() => row(page, five).locator('img').evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(72)
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({width, height: 800})
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  }
+  await expect(row(page, six)).toHaveCount(0)
+  await stock.getByRole('link', {name: 'Все остатки'}).click()
+  await expect(field(page, 'Поиск товара')).toHaveValue(tag)
+  await expect(page.getByRole('checkbox', {name: 'Низкий остаток', exact: true})).toBeChecked()
+  await page.getByRole('link', {name: 'Партии · ' + five, exact: true}).click()
+  await expect(page.getByRole('heading', {name: 'Партии · ' + five, exact: true})).toBeVisible()
+  const batches = page.getByRole('table').last()
+  await expect(batches.getByRole('row')).toHaveCount(2)
+  await expect(batches).toContainText('2026-11-14')
+  await page.goBack()
+  await page.goBack()
+  await expect(field(page, 'Поиск товара')).toHaveValue(tag)
+  await button(page, 'Новая накладная').click()
+  await expect(page.getByRole('heading', {name: 'Новая накладная'})).toBeVisible()
+  await page.goBack()
+  await button(page, 'Новая продажа').click()
+  await expect(page).toHaveURL(/\/sales\/new\/[a-f0-9-]+$/)
 })

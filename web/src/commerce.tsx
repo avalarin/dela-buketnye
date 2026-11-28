@@ -1,13 +1,16 @@
+import {ItemName, ProductName} from './thumbnail'
 import {ClientPicker, displayPhone} from './loyalty'
 import type {Client, ClientSummary, LoyaltySettings} from './loyalty'
 import {useEffect, useId, useRef, useState} from 'react'
 import type {FormEvent, ReactNode} from 'react'
+import {RouteLink} from './components/route-link'
 import {Button} from './components/ui/button'
 import {Dialog} from './components/ui/dialog'
 import {Grid} from './components/ui/grid'
 import {Select} from './components/ui/select'
 import {useToast} from './components/ui/toast'
-import {cents, money} from './stock'
+import {cents} from './stock'
+import {money} from './lib/money'
 import type {Batch, Product, Request} from './stock'
 
 export const commercePages = {sales: 'Продажи', bouquets: 'Витрина', recipes: 'Рецепты'}
@@ -17,9 +20,9 @@ export type Navigate = (route: string, replace?: boolean) => void
 type BatchChoice = {batch_id: number; quantity: number}
 type Component = {product_id: number; quantity: number; batches?: BatchChoice[]}
 type Allocation = BatchChoice & {product_id: number; name: string; cost: number; retail: number}
-type Recipe = {id: number; name: string; fee: number; components: Component[]}
+export type Recipe = {id: number; name: string; fee: number; components: Component[]}
 type Assembly = {recipe_id: number; name: string; fee: number; price: number | null; recommendation?: number; components: Component[]}
-type Bouquet = {id: number; name: string; price: number; cost: number; recommendation: number; fee: number; components: Allocation[]}
+export type Bouquet = {id: number; name: string; price: number; cost: number; recommendation: number; fee: number; components: Allocation[]}
 type SaleLine = {name: string; quantity: number; returned: number; price: number; cost: number; bouquet_id?: number; allocations: Allocation[]}
 type SaleChoice = Component | {bouquet_id: number; quantity: number} | {assembly: Assembly; quantity: number}
 type SaleEvent = {id: number; kind: string; author: string; created_at: string; delta: number; details: {
@@ -149,7 +152,7 @@ function assemblyValid(parts: Component[], batches: Batch[]) {
 function BouquetEditor({model, recipe, draft, template, onSave, onCancel, busy, error}: {
   model: Model; recipe?: Recipe; draft?: Assembly; template: boolean; onSave: (assembly: Assembly) => void; onCancel: () => void; busy: boolean; error: string
 }) {
-  const [recipeID, setRecipeID] = useState(draft?.recipe_id ?? 0)
+  const [recipeID, setRecipeID] = useState(draft?.recipe_id ?? recipe?.id ?? 0)
   const [name, setName] = useState(draft?.name ?? recipe?.name ?? '')
   const [parts, setParts] = useState(draft?.components ?? recipe?.components ?? [emptyPart()])
   const [fee, setFee] = useState(String((draft?.fee ?? recipe?.fee ?? 0) / 100))
@@ -305,17 +308,18 @@ export function Commerce({page, subpage, request, admin, navigate, userId}: {
   } else if (page === 'recipes') {
     content = <>
       {admin && <Button onClick={() => navigate('recipes/new')}>Новый рецепт</Button>}
-      <Grid headers={['Рецепт', 'Компоненты', 'Доплата за сборку', 'Действия']} rows={model.recipes.map(recipe => ({
+      <Grid headers={['Рецепт', 'Компоненты', 'Доплата за сборку', 'Действия']} numeric={[2]} rows={model.recipes.map(recipe => ({
         id: recipe.id, cells: [recipe.name, recipe.components.map(part => `${model.products.find(p => p.id === part.product_id)?.name ?? part.product_id} × ${part.quantity}`).join(', '),
           money(recipe.fee), admin && <Button variant="outline" onClick={() => navigate(`recipes/${recipe.id}`)}>Редактировать</Button>],
       }))} />
     </>
-  } else if (page === 'bouquets' && subpage === 'new') {
+  } else if (page === 'bouquets' && (subpage === 'new' || subpage?.startsWith('new/'))) {
+    const recipe = model.recipes.find(item => String(item.id) === subpage?.slice(4))
     heading = 'Сборка букета на витрину'
-    content = <BouquetEditor model={model} template={false} busy={busy} error={error} onCancel={back}
-      onSave={body => void save('bouquets', body, 'Букет на витрине', 'bouquets')} />
+    content = subpage === 'new' || recipe ? <BouquetEditor key={subpage} model={model} recipe={recipe} template={false} busy={busy} error={error} onCancel={back}
+      onSave={body => void save('bouquets', body, 'Букет на витрине', 'bouquets')} /> : <p>Рецепт не найден</p>
   } else if (page === 'bouquets') {
-    content = <Display model={model} busy={busy} error={error} clearError={() => setError('')} navigate={navigate} save={save} />
+    content = <Display model={model} bouquetId={subpage} busy={busy} error={error} clearError={() => setError('')} navigate={navigate} save={save} />
   } else if (draftId) {
     heading = 'Новая продажа'
     content = <Checkout key={draftId} request={request} userId={userId} draftId={draftId} model={model} busy={busy} error={error} save={save}
@@ -339,7 +343,7 @@ export function Commerce({page, subpage, request, admin, navigate, userId}: {
         choices={[{value: 'all', label: 'Все клиенты'}, ...model.clients.map(client => ({
           value: String(client.id), label: `${client.name} · ${displayPhone(client.phone)}`,
         })), ...(clientFilter && !clients.has(Number(clientFilter)) ? [{value: clientFilter, label: 'Клиент не найден'}] : [])]} />
-      <Grid headers={['№', 'Дата', 'Клиент', 'Способ оплаты', 'Исходный итог', 'Текущая сумма', 'Действия']} rows={sales.map(sale => ({
+      <Grid headers={['№', 'Дата', 'Клиент', 'Способ оплаты', 'Исходный итог', 'Текущая сумма', 'Действия']} numeric={[4, 5]} rows={sales.map(sale => ({
         id: sale.id, cells: [sale.id, date(sale.created_at, model.timezone),
           sale.client_id ? <a href={`/clients/${sale.client_id}`}>{clients.get(sale.client_id)?.name ?? `№${sale.client_id}`}</a> : '—',
           paymentLabels[sale.payment], money(sale.total), money(outstanding(sale)),
@@ -358,17 +362,19 @@ function AllocationList({parts}: {parts: Allocation[]}) {
   return <ul>{parts.map(part => <li key={part.batch_id}>{part.name} × {part.quantity} · партия №{part.batch_id} · {money(part.cost)} за ед.</li>)}</ul>
 }
 
-function Display({model, busy, error, clearError, navigate, save}: {
-  model: Model; busy: boolean; error: string; clearError: () => void; navigate: Navigate; save: Save
+function Display({model, busy, error, clearError, navigate, save, bouquetId}: {
+  model: Model; bouquetId?: string; busy: boolean; error: string; clearError: () => void; navigate: Navigate; save: Save
 }) {
   const [selected, select] = useState<Bouquet>()
   const [choice, setChoice] = useState<Disposition>({outcome: 'dismantle'})
   function dismiss() {select(undefined); clearError()}
+  const items = bouquetId ? model.bouquets.filter(item => String(item.id) === bouquetId) : model.bouquets
   return <>
-    <Button onClick={() => navigate('bouquets/new')}>Собрать букет</Button>
-    <Grid headers={['Букет', 'Цена', 'Себестоимость', 'Состав', 'Действия']} rows={model.bouquets.map(bouquet => ({
-      id: bouquet.id, cells: [`№${bouquet.id} · ${bouquet.name}`, money(bouquet.price), money(bouquet.cost),
-        <details><summary>Компоненты</summary><AllocationList parts={bouquet.components} />
+    {bouquetId ? <div><RouteLink navigate={navigate} href="/bouquets">Вся витрина</RouteLink></div> : <Button onClick={() => navigate('bouquets/new')}>Собрать букет</Button>}
+    {bouquetId && !items.length && <p>Букета больше нет на витрине</p>}
+    <Grid headers={['Букет', 'Цена', 'Себестоимость', 'Состав', 'Действия']} numeric={[1, 2]} rows={items.map(bouquet => ({
+      id: bouquet.id, cells: [<ItemName name={`№${bouquet.id} · ${bouquet.name}`} />, money(bouquet.price), money(bouquet.cost),
+        <details open={bouquetId ? true : undefined}><summary>Компоненты</summary><AllocationList parts={bouquet.components} />
           <p>Сборка {money(bouquet.fee)} · рекомендация {money(bouquet.recommendation)}</p></details>,
         <Button variant="outline" onClick={() => {clearError(); select(bouquet); setChoice({outcome: 'dismantle'})}}>Разобрать или списать</Button>],
     }))} />
@@ -516,8 +522,8 @@ function CartEditor({cart, setCart, model, onEditBouquet}: {
           if (first) add(first)
         }} /></label>
       <ul className="cart-results">
-        {products.map(p => <li key={p.id}><Button variant="outline" onClick={() => add(productItem(p))}>{p.name} · {money(p.retail)} · {p.remaining} шт.</Button></li>)}
-        {bouquets.map(b => <li key={`b-${b.id}`}><Button variant="outline" onClick={() => add(bouquetItem(b))}>№{b.id} · {b.name} · {money(b.price)}</Button></li>)}
+        {products.map(p => <li key={p.id}><Button variant="outline" onClick={() => add(productItem(p))}><ProductName name={p.name} category={p.category} /> · {money(p.retail)} · {p.remaining} шт.</Button></li>)}
+        {bouquets.map(b => <li key={`b-${b.id}`}><Button variant="outline" onClick={() => add(bouquetItem(b))}><ItemName name={`№${b.id} · ${b.name}`} /> · {money(b.price)}</Button></li>)}
       </ul>
       {!products.length && !bouquets.length && <p>Доступные позиции не найдены</p>}
     </section>
@@ -756,7 +762,7 @@ function SaleDetails({sale, action, model, admin, busy, error, clearError, navig
     <dl className="totals"><dt>Оплата</dt><dd>{paymentLabels[sale.payment]}</dd><dt>Исходный итог</dt><dd>{money(sale.total)}</dd>
       {sale.client_id && <><dt>Денежная часть исходной оплаты</dt><dd>{money(sale.total - sale.bonus_spent * 100)}</dd></>}
       <dt>Исходная себестоимость</dt><dd>{money(sale.cost)}</dd><dt>Текущая сумма</dt><dd>{money(outstanding(sale))}</dd></dl>
-    <Grid headers={['Позиция', 'Цена за ед.', 'Себестоимость', 'Количество', 'Возвращено', 'Партии']} rows={sale.lines.map((line, i) => ({
+    <Grid headers={['Позиция', 'Цена за ед.', 'Себестоимость', 'Количество', 'Возвращено', 'Партии']} numeric={[1, 2, 3, 4]} rows={sale.lines.map((line, i) => ({
       id: i, cells: [line.name, money(line.price), money(line.cost), line.quantity, line.returned,
         <details><summary>Показать</summary><AllocationList parts={line.allocations} /></details>],
     }))} />
@@ -769,7 +775,7 @@ function SaleDetails({sale, action, model, admin, busy, error, clearError, navig
       </>}
     </div>
     <h2>История изменений</h2>
-    <Grid headers={['Дата', 'Операция', 'Автор', 'Изменение суммы', 'Подробности']} rows={sale.events.map(event => ({
+    <Grid headers={['Дата', 'Операция', 'Автор', 'Изменение суммы', 'Подробности']} numeric={[3]} rows={sale.events.map(event => ({
       id: event.id, cells: [date(event.created_at, model.timezone), eventLabels[event.kind], event.author, money(event.delta),
         <div>
           {event.details.previous_payment && <p>{paymentLabels[event.details.previous_payment]} → {paymentLabels[event.details.payment ?? '']}</p>}

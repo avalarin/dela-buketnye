@@ -3,7 +3,7 @@ import {Button} from './components/ui/button'
 import {Dialog} from './components/ui/dialog'
 import {Grid} from './components/ui/grid'
 import {useToast} from './components/ui/toast'
-import {money} from './stock'
+import {money} from './lib/money'
 import type {Request} from './stock'
 import type {Navigate} from './commerce'
 
@@ -265,12 +265,12 @@ export function Reports({request}: {request: Request}) {
       <ul><li>Выручка — денежная оплата за вычетом денежных возвратов с учётом корректировок. Бонусная оплата исключена.</li>
         <li>Валовая прибыль — выручка за вычетом себестоимости проданного с восстановлением себестоимости возвращённых позиций. Списания показаны отдельно.</li>
         <li>Средний чек — выручка, делённая на число продаж, проведённых за период. Возвраты и корректировки учитываются по дате операции.</li></ul>
-      <h2>Текущие остатки по товарам</h2><Grid headers={['Товар', 'Количество']} rows={data.products.map(p => ({id: p.id, cells: [p.name, p.remaining]}))} />
-      <h2>Текущие остатки по партиям</h2><Grid headers={['Партия', 'Товар', 'Накладная', 'Дата прихода', 'Количество', 'Себестоимость за ед.']}
+      <h2>Текущие остатки по товарам</h2><Grid headers={['Товар', 'Количество']} numeric={[1]} rows={data.products.map(p => ({id: p.id, cells: [p.name, p.remaining]}))} />
+      <h2>Текущие остатки по партиям</h2><Grid headers={['Партия', 'Товар', 'Накладная', 'Дата прихода', 'Количество', 'Себестоимость за ед.']} numeric={[4, 5]}
         rows={data.batches.map(b => ({id: b.id, cells: [b.id, b.name, b.reference, b.received, b.remaining, money(b.cost)]}))} />
-      <h2>Текущие остатки на витрине</h2><Grid headers={['№', 'Букет', 'Себестоимость']}
+      <h2>Текущие остатки на витрине</h2><Grid headers={['№', 'Букет', 'Себестоимость']} numeric={[2]}
         rows={data.bouquets.map(b => ({id: b.id, cells: [b.id, b.name, money(b.cost)]}))} />
-      <h2>Списания за выбранный период</h2><Grid headers={['Позиция', 'Причина', 'Количество', 'Себестоимость']}
+      <h2>Списания за выбранный период</h2><Grid headers={['Позиция', 'Причина', 'Количество', 'Себестоимость']} numeric={[2, 3]}
         rows={data.writeoffs.map((w, i) => ({id: i, cells: [w.name, reasons[w.reason], w.quantity, money(w.cost)]}))} />
     </>}
   </section>
