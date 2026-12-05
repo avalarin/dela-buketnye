@@ -281,12 +281,12 @@ input[aria-invalid="true"], .select-trigger[aria-invalid="true"] { border-color:
 .sale-drafts { min-width: min(100%, 16rem); }
 .sale-drafts .select-trigger { max-width: 24rem; }
 
-.app-shell { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 100dvh; font-size: 14px; background: #f5f6f3; }
+.app-shell { display: grid; grid-template-columns: minmax(208px, min-content) minmax(0, 1fr); min-height: 100dvh; font-size: 14px; background: #f5f6f3; }
 .sidebar { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 1rem; padding: 1rem .75rem; background: white; border-right: 1px solid #d8ded4; }
 .sidebar .brand { font-size: 1rem; }
 .sidebar nav { min-height: 0; overflow: auto; padding: 4px; gap: 2px; }
 .sidebar nav p { color: #526253; font-size: .75rem; padding: .8rem .55rem .25rem; }
-.nav-link { display: flex; align-items: center; gap: 10px; min-height: 33px; padding: .4rem .3rem .4rem .55rem; border-radius: .35rem; font-size: .8125rem; }
+.nav-link { white-space: nowrap; display: flex; align-items: center; gap: 10px; min-height: 33px; padding: .4rem .3rem .4rem .55rem; border-radius: .35rem; font-size: .8125rem; }
 .sidebar-icon { flex: none; }
 .sidebar .identity .button { display: inline-flex; align-items: center; gap: 10px; }
 .nav-link:hover, .nav-link[aria-current] { background: #e5eee3; color: #254832; }

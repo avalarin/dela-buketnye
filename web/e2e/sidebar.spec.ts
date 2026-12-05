@@ -26,17 +26,18 @@ test('пункты меню каждой роли сохраняют подпи�
     await expect(nav.locator('a > svg[aria-hidden="true"][focusable="false"]')).toHaveCount(expected.length)
     await expect(logout.locator('svg[aria-hidden="true"]')).toHaveCount(1)
     await expect(nav.locator('p svg')).toHaveCount(0)
-    for (const width of [1440,390]) {
-      await page.setViewportSize({width,height:900})
-      expect(await links.evaluateAll(items => items.every(link => {
+    for (const [width,height] of [[1440,900],[1440,600],[390,900]]) {
+      await page.setViewportSize({width,height})
+      const broken = await links.evaluateAll(items => items.filter(link => {
         const image = link.querySelector('svg')!, text = link.querySelector('span')!
         const iconBox = image.getBoundingClientRect(), textBox = text.getBoundingClientRect()
-        return image.childElementCount > 0 && iconBox.width === 17 && iconBox.height === 17 &&
+        return !(image.childElementCount > 0 && iconBox.width === 17 && iconBox.height === 17 &&
           textBox.left - iconBox.right === 10 && link.scrollWidth <= link.clientWidth+1 &&
           textBox.height <= parseFloat(getComputedStyle(text).lineHeight)+1 &&
-          getComputedStyle(image).stroke === getComputedStyle(link).color
-      }))).toBe(true)
-      if (width === 1440 && role === 'superadmin') await sidebar.screenshot({path:testInfo.outputPath('sidebar.png')})
+          getComputedStyle(image).stroke === getComputedStyle(link).color)
+      }).map(link => link.textContent))
+      expect(broken, `Подписи и иконки меню: ${role}, ${width} × ${height}`).toEqual([])
+      if (width === 1440 && height === 900 && role === 'superadmin') await sidebar.screenshot({path:testInfo.outputPath('sidebar.png')})
     }
     const catalog = nav.getByRole('link', {name:'Каталог',exact:true})
     await catalog.locator('svg').click()
