@@ -1,0 +1,137 @@
+import {randomUUID} from 'node:crypto'
+import {expect, type Page} from '@playwright/test'
+import {signIn} from './session'
+import {test} from './test'
+
+async function post(page:Page,path:string,data:object){
+ const r=await page.request.post('/api/'+path,{headers:{Origin:new URL(page.url()).origin},data})
+ expect(r.ok(),await r.text()).toBeTruthy();return await r.json()
+}
+test('инвентаризация: фильтры, партии, пересчёт, переоценка и обязательное подтверждение',async({page})=>{
+ await signIn(page);const tag=randomUUID().slice(0,8),rose='Пересчёт роз '+tag,paper='Пересчёт бумаги '+tag
+ const user={email:'count-'+tag+'@example.test',password:'e2e-count-password'}
+ await post(page,'users',{...user,role:'admin'})
+ const a=(await post(page,'products',{name:rose,category:'flower'})).id
+ const b=(await post(page,'products',{name:paper,category:'packaging'})).id
+ for(const [quantity,cost,date] of [[12,40000,'2026-12-01'],[18,45000,'2026-12-02']] as const){
+  const rr=await post(page,'receipts',{reference:tag+' '+date,received:date,lines:[{product_id:a,quantity,cost,retail:70000,previous_retail:quantity===12?0:70000}]})
+  await post(page,'receipts/'+rr.id+'/post',{version:1})
+ }
+ await page.getByRole('button',{name:'Выйти'}).click();await signIn(page,user,'/inventory')
+ const filter=page.getByRole('searchbox',{name:'Поиск по названию'}),grp=page.getByRole('group',{name:'Категории товаров'})
+ await expect(page.locator('.inventory header time')).toHaveCount(0)
+ await filter.fill(tag);const head=page.locator('tr[data-product="'+a+'"]')
+ const lots=page.locator('.inv-lot');await expect(lots).toHaveCount(2)
+ await head.locator('.inv-step input').fill('29')
+ await page.getByRole('button',{name:'Дальше',exact:true}).click()
+ await expect(page.getByRole('dialog')).toContainText('Списание')
+ await page.keyboard.press('Escape')
+ await head.getByRole('button',{name:/Сбросить изменения/}).click()
+ await head.getByRole('button',{name:/Уменьшить на 1/}).click()
+ await expect(lots.first().locator('.inv-step input')).toHaveValue('11')
+ await lots.nth(1).locator('.inv-cost').fill('510')
+ await expect(lots.nth(1).locator('.inv-change .price')).toHaveText('+60 ₸')
+ await lots.first().locator('.inv-cost').fill('398,75')
+ await expect(lots.first().locator('.inv-change .price')).toHaveText('−1,25 ₸')
+ await expect(lots.first().locator('.inv-change .minus')).toHaveText('-1')
+ await expect(head.locator('.inv-change .price')).toHaveText('По партиям')
+ await lots.first().getByRole('button',{name:/Обнулить/}).click()
+ await lots.first().getByRole('button',{name:/Сбросить изменения/}).click()
+ await expect(lots.first().locator('.inv-step input')).toHaveValue('12')
+ await expect(lots.first().locator('.inv-change .price')).toHaveCount(0)
+ await expect(head.locator('.inv-change .price')).toHaveText('+60 ₸')
+ await lots.first().getByRole('button',{name:/Уменьшить на 1/}).click()
+ await grp.getByRole('button',{name:'Упаковка',exact:true}).click()
+ await page.getByRole('button',{name:'Добавить партию · '+paper}).click()
+ const fresh=page.locator('.inv-lot')
+ const {today}=await (await page.request.get('/api/inventory')).json()
+ await expect(fresh.locator('input[type=date]')).toHaveValue(today)
+ await expect(fresh.locator('.inv-step input')).toBeFocused()
+ await fresh.locator('.inv-step input').fill('5')
+ await expect(page.getByRole('button',{name:'Дальше',exact:true})).toBeDisabled()
+ await fresh.locator('.inv-cost').fill('130,50')
+ await expect(fresh.locator('.inv-change .price')).toHaveCount(0)
+ await page.getByRole('button',{name:'Дальше',exact:true}).click()
+ const dlg=page.getByRole('dialog',{name:'Проверить изменения'})
+ await expect(dlg.locator('tbody tr')).toHaveCount(3)
+ await expect(dlg.getByText('Переоценка остатка',{exact:true})).toBeVisible()
+ await expect(dlg.getByText('+60 ₸',{exact:true})).toBeVisible()
+ await expect(dlg.getByRole('button',{name:'Применить',exact:true})).toBeDisabled()
+ await page.keyboard.press('Escape');await expect(dlg).toHaveCount(0)
+ await page.getByRole('button',{name:'Дальше',exact:true}).click()
+ await dlg.getByLabel('Обоснование').fill('Контрольный пересчёт '+tag);await dlg.getByRole('button',{name:'Применить',exact:true}).click()
+ await expect(dlg).toHaveCount(0);await expect(page.locator('.inv-footer')).toContainText('Изменено товаров: 0')
+ const sheet=await (await page.request.get('/api/inventory')).json()
+ type P={id:number;lots:{cost:number;remaining:number}[]}
+ const ps=sheet.products as P[]
+ expect(ps.find(p=>p.id===b)?.lots.map(l=>[l.remaining,l.cost])).toEqual([[5,13050]])
+ expect(ps.find(p=>p.id===a)?.lots.map(l=>[l.remaining,l.cost])).toEqual([[11,40000],[18,51000]])
+ await page.getByRole('link',{name:'Журнал движений',exact:true}).click()
+ await expect(page.getByRole('row').filter({hasText:'Контрольный пересчёт '+tag})).toHaveCount(4)
+})
+test('чужое движение требует пересчёта только изменившегося товара, продавец не может открыть экран',async({page})=>{
+ await signIn(page);const tag=randomUUID().slice(0,8)
+ const good='Конфликт '+tag,other='Без конфликта '+tag
+ const {id}=await post(page,'products',{name:good,category:'flower'})
+ const {id:otherId}=await post(page,'products',{name:other,category:'flower'})
+ const {id:receipt}=await post(page,'receipts',{reference:tag,received:'2026-12-01',lines:[id,otherId].map(product_id=>({product_id,quantity:8,cost:30000,retail:50000,previous_retail:0}))})
+ await post(page,'receipts/'+receipt+'/post',{version:1})
+ const seller={email:'count-seller-'+tag+'@example.test',password:'e2e-seller-pass'};await post(page,'users',{...seller,role:'seller'})
+ await page.goto('/inventory');await page.getByRole('searchbox').fill(tag)
+ const first=page.locator('tr[data-product="'+id+'"]'),second=page.locator('tr[data-product="'+otherId+'"]')
+ await first.locator('.inv-step input').fill('5');await second.locator('.inv-step input').fill('4')
+ await page.getByRole('button',{name:'Дальше',exact:true}).click()
+ await post(page,'sales',{request_id:randomUUID(),payment:'cash',lines:[{product_id:id,quantity:1}]})
+ const dlg=page.getByRole('dialog');await dlg.getByLabel('Обоснование').fill('Проверка конкуренции')
+ await dlg.getByRole('button',{name:'Применить',exact:true}).click();await expect(dlg.getByRole('alert')).toContainText(good)
+ await dlg.getByRole('button',{name:'Обновить остатки'}).click();await expect(dlg).toHaveCount(0)
+ await expect(first.locator('.inv-step input')).toHaveValue('7');await expect(second.locator('.inv-step input')).toHaveValue('4')
+ await page.setViewportSize({width:390,height:844});await expect(page.locator('.inv-footer button')).toBeInViewport()
+ await second.getByRole('button',{name:/Сбросить изменения/}).click();await expect(page.locator('.inv-footer button')).toBeDisabled()
+ await page.getByRole('button',{name:'Выйти'}).click();await signIn(page,seller,'/inventory')
+ await expect(page.getByRole('link',{name:'Инвентаризация'})).toHaveCount(0);await expect(page).toHaveURL(/\/products$/)
+ expect((await page.request.get('/api/inventory')).status()).toBe(403)
+})
+
+test('колонки инвентаризации сохраняют положение при редактировании, добавлении и удалении партии',async({page})=>{
+ await signIn(page)
+ const name='Проверка ширины '+randomUUID().slice(0,8)
+ const {id}=await post(page,'products',{name,category:'flower'})
+ const {id:receipt}=await post(page,'receipts',{reference:name,received:'2026-12-01',lines:[{product_id:id,quantity:8,cost:30000,retail:50000,previous_retail:0}]})
+ await post(page,'receipts/'+receipt+'/post',{version:1})
+ await page.goto('/inventory');await page.getByRole('searchbox').fill(name)
+ const table=page.locator('.inv-table'),row=table.locator('tr[data-product="'+id+'"]')
+ const geometry=()=>table.locator('thead th').evaluateAll(cells=>{
+  const origin=cells[0].getBoundingClientRect().left
+  return cells.map(c=>{const r=c.getBoundingClientRect();return [Math.round(r.left-origin),Math.round(r.width)]})
+ })
+ for(const width of [1440,1280,390]){
+  await page.setViewportSize({width,height:900});await expect(row).toBeVisible()
+  const initial=await geometry()
+  expect(initial[4][1]).toBe(160)
+  await row.locator('.inv-cost').fill('0')
+  await expect(row.locator('.inv-change .price')).toHaveText('−300 ₸')
+  await row.locator('.inv-cost').fill('301.01')
+  await expect(row.locator('.inv-change .price')).toHaveText('+1,01 ₸')
+  await row.locator('.inv-cost').fill('301.011')
+  await expect(row.locator('.inv-change .price')).toHaveCount(0)
+  await row.locator('.inv-cost').fill('300')
+  await expect(row.locator('.inv-change .price')).toHaveCount(0)
+  await row.locator('.inv-cost').fill('100000000')
+  await row.locator('.inv-step input').fill('1000000')
+  await expect(row.getByRole('button',{name:/Сбросить/})).toBeVisible()
+  expect(await geometry()).toEqual(initial)
+  await row.getByRole('button',{name:/Добавить партию/}).click()
+  const added=table.locator('.inv-lot').last();await added.locator('.inv-step input').fill('5')
+  await added.locator('.inv-cost').fill('299,99')
+  await expect(added.locator('.inv-change .price')).toHaveText('−0,01 ₸')
+  expect(await geometry()).toEqual(initial)
+  expect(await table.locator('.inv-fact, .inv-cost, td:nth-child(5) button, .inv-change .inv-badge').evaluateAll(controls=>controls.every(control=>{
+   const cell=control.closest('td')!.getBoundingClientRect(),r=control.getBoundingClientRect()
+   return r.left>=cell.left && r.right<=cell.right
+  }))).toBe(true)
+  await added.getByRole('button',{name:/Убрать/}).click();expect(await geometry()).toEqual(initial)
+  await row.getByRole('button',{name:/Сбросить/}).click()
+  await expect(row.getByRole('button',{name:/Сбросить/})).toHaveCount(0);expect(await geometry()).toEqual(initial)
+ }
+})

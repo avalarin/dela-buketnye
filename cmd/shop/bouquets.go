@@ -113,12 +113,19 @@ func (c commerceTx) assemble(input assemblyInput, direct bool) (saleLine, error)
 	recommendation := input.Fee
 	line := saleLine{Name: name, Quantity: 1}
 	for _, item := range input.Components {
-		part, err := c.allocate(item, "assembly")
+		if item.UnitPrice != nil && !validCommercePrice(*item.UnitPrice) {
+			return saleLine{}, invalid("Проверьте цену компонента")
+		}
+		part, err := c.allocate(item.component, "assembly")
 		if err != nil {
 			return saleLine{}, err
 		}
 		parts = append(parts, part.Allocations...)
-		recommendation += part.Price * part.Quantity
+		unitPrice := part.Price
+		if item.UnitPrice != nil {
+			unitPrice = *item.UnitPrice
+		}
+		recommendation += unitPrice * part.Quantity
 		line.Cost += part.Cost
 	}
 	if input.Recommendation != nil && *input.Recommendation != recommendation {

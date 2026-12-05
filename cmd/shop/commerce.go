@@ -50,13 +50,18 @@ type allocation struct {
 	Retail    int64  `json:"retail"`
 }
 
+type assemblyComponent struct {
+	component
+	UnitPrice *int64 `json:"unit_price,omitempty"`
+}
+
 type assemblyInput struct {
-	RecipeID       int64       `json:"recipe_id"`
-	Name           string      `json:"name"`
-	Fee            int64       `json:"fee"`
-	Price          *int64      `json:"price"`
-	Recommendation *int64      `json:"recommendation,omitempty"`
-	Components     []component `json:"components"`
+	RecipeID       int64               `json:"recipe_id"`
+	Name           string              `json:"name"`
+	Fee            int64               `json:"fee"`
+	Price          *int64              `json:"price"`
+	Recommendation *int64              `json:"recommendation,omitempty"`
+	Components     []assemblyComponent `json:"components"`
 }
 
 type saleChoice struct {
@@ -291,6 +296,9 @@ func (c commerceTx) saveRecipe(id int64, input assemblyInput) (int64, error) {
 		return 0, err
 	}
 	for _, item := range input.Components {
+		if item.UnitPrice != nil {
+			return 0, invalid("Цена компонента задаётся при сборке букета")
+		}
 		if len(item.Batches) != 0 {
 			return 0, invalid("Партии выбираются при сборке букета")
 		}

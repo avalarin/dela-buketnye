@@ -48,8 +48,9 @@ func (c commerceTx) journal(client, sale int64, kind string, amount int64, expir
 }
 
 type bonusLot struct {
-	id, remaining, expired, earnedSale int64
-	expires                            *time.Time
+	id, remaining, expired int64
+	earnedSale             *int64
+	expires                *time.Time
 }
 
 func (c commerceTx) bonusLots(client int64) ([]bonusLot, error) {
@@ -76,6 +77,16 @@ func (c commerceTx) changeLot(id, remaining, expired int64) error {
 }
 
 func (c commerceTx) debitBonuses(client, sale, amount int64) error {
+	return c.consumeBonuses(client, amount, func(lot bonusLot, part int64) error {
+		if _, err := c.tx.ExecContext(c.ctx, `INSERT INTO bonus_spends(sale_id,lot_id,remaining,expires_at) VALUES($1,$2,$3,$4)`,
+			sale, lot.id, part, lot.expires); err != nil {
+			return err
+		}
+		return c.journal(client, sale, "spend", -part, lot.expires)
+	})
+}
+
+func (c commerceTx) consumeBonuses(client, amount int64, onSpend func(bonusLot, int64) error) error {
 	lots, err := c.bonusLots(client)
 	if err != nil {
 		return err
@@ -88,14 +99,15 @@ func (c commerceTx) debitBonuses(client, sale, amount int64) error {
 		if err := c.changeLot(lot.id, -part, 0); err != nil {
 			return err
 		}
-		if _, err := c.tx.ExecContext(c.ctx, `INSERT INTO bonus_spends(sale_id,lot_id,remaining,expires_at) VALUES($1,$2,$3,$4)`,
-			sale, lot.id, part, lot.expires); err != nil {
-			return err
-		}
-		if err := c.journal(client, sale, "spend", -part, lot.expires); err != nil {
-			return err
+		if onSpend != nil {
+			if err := onSpend(lot, part); err != nil {
+				return err
+			}
 		}
 		amount -= part
+		if amount == 0 {
+			break
+		}
 	}
 	if amount != 0 {
 		return conflict("Недостаточно бонусов")
@@ -103,7 +115,7 @@ func (c commerceTx) debitBonuses(client, sale, amount int64) error {
 	return nil
 }
 
-func (c commerceTx) addBonusLot(client, earnedSale, amount int64, expiry *time.Time) error {
+func (c commerceTx) addBonusLot(client int64, earnedSale *int64, amount int64, expiry *time.Time) error {
 	_, err := c.tx.ExecContext(c.ctx, `INSERT INTO bonus_lots(client_id,earned_sale,remaining,expires_at) VALUES($1,$2,$3,$4)`,
 		client, earnedSale, amount, expiry)
 	return err
@@ -113,22 +125,26 @@ func (c commerceTx) earnBonuses(client, sale, amount int64, days *int, kind stri
 	if amount == 0 {
 		return nil
 	}
-	var expires *time.Time
-	if days != nil {
-		var deadline time.Time
-		err := c.tx.QueryRowContext(c.ctx, `SELECT statement_timestamp()+($1::integer * interval '24 hours')`, *days).Scan(&deadline)
-		if err != nil {
-			return err
-		}
-		expires = &deadline
+	expires, err := c.bonusExpiry(days)
+	if err != nil {
+		return err
 	}
-	if err := c.addBonusLot(client, sale, amount, expires); err != nil {
+	if err := c.addBonusLot(client, &sale, amount, expires); err != nil {
 		return err
 	}
 	if err := c.journal(client, sale, kind, amount, expires); err != nil {
 		return err
 	}
 	return c.settleBonusDebt(client)
+}
+
+func (c commerceTx) bonusExpiry(days *int) (*time.Time, error) {
+	if days == nil {
+		return nil, nil
+	}
+	var deadline time.Time
+	err := c.tx.QueryRowContext(c.ctx, `SELECT statement_timestamp()+($1::integer * interval '24 hours')`, *days).Scan(&deadline)
+	return &deadline, err
 }
 
 func (c commerceTx) settleBonusDebt(client int64) error {
@@ -168,7 +184,7 @@ func (c commerceTx) reverseBonuses(client, sale, amount int64) error {
 	var charged int64
 	// Expired points have already reduced the balance. Cancel them before charging active or used points.
 	for _, lot := range lots {
-		if lot.earnedSale != sale {
+		if lot.earnedSale == nil || *lot.earnedSale != sale {
 			continue
 		}
 		part := min(amount, lot.expired)
@@ -181,7 +197,7 @@ func (c commerceTx) reverseBonuses(client, sale, amount int64) error {
 		amount -= part
 	}
 	for _, lot := range lots {
-		if lot.earnedSale != sale {
+		if lot.earnedSale == nil || *lot.earnedSale != sale {
 			continue
 		}
 		part := min(amount, lot.remaining)
@@ -276,6 +292,8 @@ func (s *server) loyaltyRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/clients", s.authorize("", s.clients))
 	mux.HandleFunc("POST /api/clients", s.authorize("", s.clients))
 	mux.HandleFunc("GET /api/clients/{id}", s.authorize("", s.client))
+	mux.HandleFunc("PUT /api/clients/{id}", s.authorize("admin", s.editClient))
+	mux.HandleFunc("POST /api/clients/{id}/bonuses", s.authorize("admin", s.adjustClientBonuses))
 	mux.HandleFunc("GET /api/loyalty", s.authorize("", s.loyalty))
 	mux.HandleFunc("PUT /api/loyalty", s.authorize("admin", s.loyalty))
 	mux.HandleFunc("GET /api/loyalty/journal", s.authorize("admin", s.loyaltyJournal))
@@ -325,7 +343,7 @@ func (s *server) clients(w http.ResponseWriter, r *http.Request, _ user) {
 			return
 		}
 		name, phone = strings.TrimSpace(input.Name), input.Phone
-		if name == "" || utf8.RuneCountInString(name) > 120 || strings.ContainsRune(name, 0) {
+		if !validClientName(name) {
 			fail(w, 400, "Укажите имя длиной до 120 символов")
 			return
 		}
@@ -366,18 +384,22 @@ func (s *server) client(w http.ResponseWriter, r *http.Request, u user) {
 		return
 	}
 	s.loyaltyTransaction(w, r, u, func(c commerceTx) (any, error) {
-		var data []byte
-		err := c.tx.QueryRowContext(c.ctx, `SELECT jsonb_build_object('id',c.id,'name',c.name,'phone',c.phone,
+		return c.clientData(id)
+	})
+}
+
+func (c commerceTx) clientData(id int64) (json.RawMessage, error) {
+	var data []byte
+	err := c.tx.QueryRowContext(c.ctx, `SELECT jsonb_build_object('id',c.id,'name',c.name,'phone',c.phone,'contact_version',c.contact_version,
  'balance',coalesce((SELECT sum(remaining) FROM bonus_lots WHERE client_id=c.id),0)-c.debt,
  'lots',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'remaining',remaining,'expires_at',expires_at)
  ORDER BY expires_at NULLS LAST,id) FROM bonus_lots WHERE client_id=c.id AND remaining>0),'[]'),
  'sales',coalesce((SELECT jsonb_agg(jsonb_build_object('id',s.id,'created_at',s.created_at,'total',s.total,
  'cash',s.total-s.bonus_spent*100,'current',s.total+coalesce((SELECT sum(delta) FROM sale_events WHERE sale_id=s.id),0),
  'bonus_remaining',s.bonus_remaining) ORDER BY s.id DESC) FROM sales s WHERE s.client_id=c.id),'[]'),
- 'journal',coalesce((SELECT jsonb_agg(j ORDER BY j.id DESC) FROM bonus_journal j WHERE j.client_id=c.id),'[]'))
+ 'journal',coalesce((SELECT jsonb_agg((to_jsonb(j)-'request_id') ORDER BY j.id DESC) FROM bonus_journal j WHERE j.client_id=c.id),'[]'))
  FROM clients c WHERE c.id=$1`, id).Scan(&data)
-		return json.RawMessage(data), err
-	})
+	return json.RawMessage(data), err
 }
 
 func (s *server) loyaltyTransaction(w http.ResponseWriter, r *http.Request, u user, operation func(commerceTx) (any, error)) {
@@ -461,7 +483,7 @@ func (s *server) loyalty(w http.ResponseWriter, r *http.Request, u user) {
 func (s *server) loyaltyJournal(w http.ResponseWriter, r *http.Request, u user) {
 	s.loyaltyTransaction(w, r, u, func(c commerceTx) (any, error) {
 		var data []byte
-		err := c.tx.QueryRowContext(c.ctx, `SELECT coalesce(jsonb_agg(row ORDER BY id DESC),'[]') FROM (
+		err := c.tx.QueryRowContext(c.ctx, `SELECT coalesce(jsonb_agg((to_jsonb(row)-'request_id') ORDER BY id DESC),'[]') FROM (
  SELECT j.*,c.name AS client,c.phone AS phone,u.email AS author FROM bonus_journal j LEFT JOIN clients c ON c.id=j.client_id
  LEFT JOIN users u ON u.id=j.author_id) row`).Scan(&data)
 		return json.RawMessage(data), err

@@ -43,6 +43,10 @@ server {
         client_max_body_size 6m;
         proxy_pass http://127.0.0.1:{{ dela_port }};
     }
+    location ~ ^/api/products(?:/[0-9]+)?$ {
+        client_max_body_size 6m;
+        proxy_pass http://127.0.0.1:{{ dela_port }};
+    }
     {% if stage == 'dev' %}
     location /diagnostics/ {
         auth_basic "Dela Buketnye Diagnostics";

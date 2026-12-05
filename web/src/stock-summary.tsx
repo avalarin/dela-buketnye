@@ -56,10 +56,10 @@ export function StockSummary({products, batches, categories, filters, onFilters,
         const target = new URLSearchParams(filters)
         target.set('product', String(product.id))
         return {id: product.id, cells: [
-          <ProductName name={product.name} category={product.category} />, product.category_name,
+          <ProductName name={product.name} category={product.category} product={product} />, product.category_name,
           <span className={product.remaining === 0 ? 'no-stock' : isLowStock(product) ? 'low-stock' : undefined}>{product.remaining === 0 ? 'Нет в наличии' : product.remaining + ' шт.'}</span>,
           money(product.retail), supply?.count ?? 0, supply?.last ?? '—',
-          <RouteLink navigate={navigate} href={'/batches?' + target} aria-label={'Партии · ' + product.name}>Партии</RouteLink>,
+          <RouteLink navigate={navigate} href={'/batches?' + target} aria-haspopup="dialog" aria-label={'Партии · ' + product.name}>Партии</RouteLink>,
         ]}
       })} />
     <div className="actions"><span>Найдено позиций: {matching.length}</span>

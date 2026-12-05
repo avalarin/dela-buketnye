@@ -252,4 +252,95 @@ func testLoyalty(t *testing.T, db *sql.DB, request func(string, string, any, *ht
 	want(turnover.Writeoffs[0].Quantity, 2)
 	want(turnover.Writeoffs[0].Cost, 80000)
 	call("GET", "/api/reports?from=2024-01-13&to=2024-01-12", nil, admin, 400, nil)
+	t.Run("opening balance", func(t *testing.T) {
+		imported := id("POST", "/api/clients", object{"name": "Клиент переноса", "phone": "77000000009"}, seller)
+		exec("INSERT INTO bonus_lots(client_id,remaining) VALUES($1,80)", imported)
+		exec("INSERT INTO bonus_journal(client_id,kind,amount) VALUES($1,'opening_balance',80)", imported)
+		want(balance(imported), 80)
+		spent := id("POST", "/api/sales", sale(imported, 60, 1), seller)
+		want(scalar("SELECT bonus_spent FROM sales WHERE id=$1", spent), 60)
+		refund(spent, 1, 1, true, seller)
+		want(balance(imported), 80)
+		want(scalar("SELECT sum(remaining) FROM bonus_lots WHERE client_id=$1 AND earned_sale IS NULL", imported), 80)
+	})
+	t.Run("admin contacts and manual points", func(t *testing.T) {
+		cardID := id("POST", "/api/clients", object{"name": "Новая карточка", "phone": "77088880001"}, seller)
+		path := fmt.Sprintf("/api/clients/%d", cardID)
+		contacts := object{"name": "  Новое имя  ", "phone": "8 (708) 888-00-02", "contact_version": 1}
+		call("PUT", path, contacts, nil, 401, nil)
+		call("PUT", path, contacts, seller, 403, nil)
+		call("PUT", path, object{"name": " ", "phone": "77088880002", "contact_version": 1}, admin, 400, nil)
+		call("PUT", path, object{"name": "Имя", "phone": "oops", "contact_version": 1}, admin, 400, nil)
+		call("PUT", path, object{"name": "Имя", "phone": "77010000000", "contact_version": 1}, admin, 409, nil)
+		var changed struct {
+			ID, Balance int64
+			Name, Phone string
+			Version     int64 `json:"contact_version"`
+		}
+		call("PUT", path, contacts, admin, 200, &changed)
+		if changed.ID != cardID || changed.Phone != "77088880002" || changed.Name != "Новое имя" || changed.Version != 2 {
+			t.Fatalf("contacts: %+v", changed)
+		}
+		call("PUT", path, contacts, admin, 200, &changed)
+		want(changed.Version, 2)
+		call("PUT", path, object{"name": "Устаревшее имя", "phone": changed.Phone, "contact_version": 1}, admin, 409, nil)
+		want(id("GET", "/api/clients?phone=77088880002", nil, seller), cardID)
+		bonuses := path + "/bonuses"
+		adjust := func(amount int64, reason string) object {
+			return object{"request_id": key(), "amount": amount, "reason": reason}
+		}
+		credit := adjust(80, "  Проверка начисления  ")
+		call("POST", bonuses, credit, nil, 401, nil)
+		call("POST", bonuses, credit, seller, 403, nil)
+		call("POST", bonuses, adjust(0, "Причина"), admin, 400, nil)
+		call("POST", bonuses, adjust(8, "  "), admin, 400, nil)
+		call("POST", "/api/clients/999999999/bonuses", credit, admin, 404, nil)
+		call("PUT", "/api/loyalty", settings(0, 100, nil, true), admin, 200, nil)
+		call("POST", bonuses, credit, admin, 200, &changed)
+		call("POST", bonuses, credit, admin, 200, &changed)
+		want(changed.Balance, 80)
+		credit["reason"] = "Другая причина"
+		call("POST", bonuses, credit, admin, 409, nil)
+		want(scalar("SELECT count(*) FROM bonus_journal WHERE client_id=$1 AND reason='Проверка начисления' AND amount=80 AND author_id IS NOT NULL AND sale_id IS NULL", cardID), 1)
+		call("PUT", "/api/loyalty", settings(0, 100, 10, false), admin, 200, nil)
+		call("POST", bonuses, adjust(30, "Десять дней"), admin, 200, nil)
+		call("POST", bonuses, adjust(-111, "Сверх остатка"), admin, 409, nil)
+		want(balance(cardID), 110)
+		debit := adjust(-25, "Проверка списания")
+		call("POST", bonuses, debit, admin, 200, &changed)
+		call("POST", bonuses, debit, admin, 200, &changed)
+		want(changed.Balance, 85)
+		want(scalar("SELECT sum(remaining) FROM bonus_lots WHERE client_id=$1 AND expires_at IS NOT NULL", cardID), 5)
+		want(scalar("SELECT sum(remaining) FROM bonus_lots WHERE client_id=$1 AND expires_at IS NULL", cardID), 80)
+		var history []struct {
+			Reason, Kind string
+			Author       *string
+			Amount       int64
+		}
+		call("GET", "/api/loyalty/journal", nil, admin, 200, &history)
+		if history[0].Kind != "manual_debit" || history[0].Reason != "Проверка списания" || history[0].Amount != -25 || history[0].Author == nil {
+			t.Fatalf("journal row: %+v", history[0])
+		}
+		ch := make(chan int, 2)
+		for range 2 {
+			op := adjust(-60, "Параллельное списание")
+			go func() { ch <- request("POST", bonuses, op, admin).Code }()
+		}
+		x, y := <-ch, <-ch
+		if !(x == 200 && y == 409 || x == 409 && y == 200) {
+			t.Fatalf("concurrent debits: %d %d", x, y)
+		}
+		want(balance(cardID), 25)
+		want(scalar("SELECT count(*) FROM bonus_journal WHERE client_id=$1", cardID), 4)
+		// A posted sale can use and restore a manually awarded lot.
+		purchase := id("POST", "/api/sales", sale(cardID, 20, 1), seller)
+		want(balance(cardID), 5)
+		refund(purchase, 1, 1, true, seller)
+		want(balance(cardID), 25)
+		exec("UPDATE clients SET debt=50 WHERE id=$1", cardID)
+		call("POST", bonuses, adjust(35, "Погашение долга"), admin, 200, &changed)
+		want(changed.Balance, 10)
+		want(scalar("SELECT debt FROM clients WHERE id=$1", cardID), 0)
+	})
+
 }

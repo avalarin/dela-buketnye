@@ -135,6 +135,40 @@ func TestAccessLifecycle(t *testing.T) {
 	staff := call("POST", "/api/login", employee, nil, 200).Result().Cookies()[0]
 	call("GET", "/api/users", nil, staff, 403)
 	call("GET", "/api/shop", nil, staff, 403)
+	call("GET", "/api/product-image-catalog", nil, nil, 401)
+	call("GET", "/api/product-image-catalog", nil, staff, 403)
+	var entries []catalogPhoto
+	catalog := call("GET", "/api/product-image-catalog", nil, root, 200)
+	if err := json.Unmarshal(catalog.Body.Bytes(), &entries); err != nil || len(entries) != len(productCatalog) {
+		t.Fatalf("invalid catalog response: %v", err)
+	}
+	product := map[string]any{"name": "Catalog photo test", "category": "flower", "photo": map[string]string{"key": "rose-1"}}
+	call("POST", "/api/products", product, staff, 403)
+	var photoProduct struct{ ID int64 }
+	if err := json.Unmarshal(call("POST", "/api/products", product, root, 200).Body.Bytes(), &photoProduct); err != nil || photoProduct.ID == 0 {
+		t.Fatalf("product id: %v", err)
+	}
+	productPath := "/api/products/" + strconv.FormatInt(photoProduct.ID, 10)
+	product["photo"] = map[string]string{"data": "aGVsbG8="}
+	call("PUT", productPath, product, root, 400)
+	product["photo"] = map[string]string{"key": "unknown"}
+	call("PUT", productPath, product, root, 400)
+	delete(product, "photo")
+	call("PUT", productPath, product, root, 200)
+	var photoKey string
+	if err := db.QueryRow("SELECT photo_key FROM products WHERE id=$1", photoProduct.ID).Scan(&photoKey); err != nil || photoKey != "rose-1" {
+		t.Fatalf("photo key after rejected and omitted updates: %q, %v", photoKey, err)
+	}
+	product["photo"] = map[string]string{"data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOY0JAAAAMUAXEuPPlKAAAAAElFTkSuQmCC"}
+	call("PUT", productPath, product, root, 200)
+	call("GET", productPath+"/photo", nil, nil, 401)
+	uploaded := call("GET", productPath+"/photo", nil, staff, 200)
+	if uploaded.Header().Get("Content-Type") != "image/png" || uploaded.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatalf("unexpected image headers: %v", uploaded.Header())
+	}
+	product["photo"] = nil
+	call("PUT", productPath, product, root, 200)
+	call("GET", productPath+"/photo", nil, staff, 404)
 	t.Run("commerce", func(t *testing.T) {
 		testCommerce(t, db, func(method, path string, input any, session *http.Cookie) *httptest.ResponseRecorder {
 			return request(method, path, input, session, s.origin)
@@ -142,6 +176,11 @@ func TestAccessLifecycle(t *testing.T) {
 	})
 	t.Run("loyalty", func(t *testing.T) {
 		testLoyalty(t, db, func(method, path string, input any, session *http.Cookie) *httptest.ResponseRecorder {
+			return request(method, path, input, session, s.origin)
+		}, root, staff)
+	})
+	t.Run("inventory", func(t *testing.T) {
+		testInventory(t, db, func(method, path string, input any, session *http.Cookie) *httptest.ResponseRecorder {
 			return request(method, path, input, session, s.origin)
 		}, root, staff)
 	})

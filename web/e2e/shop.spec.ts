@@ -66,6 +66,20 @@ test.describe('Вход', () => {
   })
 })
 
+test('рабочая область продаж начинается сразу после меню, с одним заголовком', async ({page}) => {
+  await signIn(page, owner, '/sales')
+  const main = page.getByRole('main')
+  const menu = page.getByRole('complementary', {name: 'Меню магазина'})
+  await expect(main.getByRole('heading', {name: 'Продажи', level: 1})).toBeVisible()
+  await expect(page.getByRole('banner')).toHaveCount(0)
+  await page.setViewportSize({width: 1440, height: 900})
+  const desktop = await main.boundingBox()
+  expect(desktop!.y).toBeCloseTo((await menu.boundingBox())!.y, 0)
+  await page.setViewportSize({width: 390, height: 844})
+  const mobileMenu = await menu.boundingBox()
+  expect((await main.boundingBox())!.y).toBeCloseTo(mobileMenu!.y + mobileMenu!.height, 0)
+})
+
 test.describe('Настройки магазина', () => {
   test('изменение часового пояса сохраняется после перезагрузки', async ({page}) => {
     await signIn(page)
@@ -75,6 +89,12 @@ test.describe('Настройки магазина', () => {
     const dialog = page.getByRole('dialog', {name: 'Настройки магазина'})
     await expect(dialog).toBeVisible()
     await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(edit).toBeFocused()
+    await edit.click()
+    await dialog.getByRole('heading').click()
+    await expect(dialog).toBeVisible()
+    await page.mouse.click(2, 2)
     await expect(dialog).toHaveCount(0)
     await expect(edit).toBeFocused()
     await edit.click()

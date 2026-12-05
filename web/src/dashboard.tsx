@@ -1,3 +1,4 @@
+import {SectionPage} from './components/section-page'
 import {useEffect, useState} from 'react'
 import type {ReactNode} from 'react'
 import {RouteLink} from './components/route-link'
@@ -6,7 +7,8 @@ import {Select} from './components/ui/select'
 import {money} from './lib/money'
 import type {Category} from './categories'
 import type {Batch, Product, Request} from './stock'
-import type {Bouquet, Navigate, Recipe} from './commerce'
+import {BouquetComponents} from './commerce'
+import type {Bouquet, BouquetPreview, Navigate, Recipe} from './commerce'
 import {isLowStock, StockSummary} from './stock-summary'
 import {ItemName} from './thumbnail'
 
@@ -67,7 +69,7 @@ function Metric({label, value, link}: {label: string; value: ReactNode; link?: {
   return link ? <RouteLink className="metric" {...link}>{content}</RouteLink> : <div className="metric">{content}</div>
 }
 
-export function Dashboard({request, admin, query, navigate}: {request: Request; admin: boolean; query: string; navigate: Navigate}) {
+export function Dashboard({request, admin, query, navigate, bouquetPreview}: {request: Request; admin: boolean; query: string; navigate: Navigate; bouquetPreview?: BouquetPreview}) {
   const filters = new URLSearchParams(query)
   const [period, setPeriod] = useState('today')
   const stock = useDashboardData('stock', request, loadStock)
@@ -75,13 +77,11 @@ export function Dashboard({request, admin, query, navigate}: {request: Request; 
   const recipes = useDashboardData('recipes', request, loadRecipes)
   const report = useDashboardData(admin ? period : '', request, loadReport)
 
-  return <div className="dashboard">
-    <div className="section-heading"><h1>Обзор магазина</h1>
+  return <SectionPage title="Обзор магазина" className="dashboard" actions={
       <div className="actions">
         <Button onClick={() => navigate('sales/new')}>Новая продажа</Button>
         {admin && <Button variant="outline" onClick={() => navigate('receipts/new')}>Новая накладная</Button>}
-      </div>
-    </div>
+      </div>}>
     {admin && <label className="dashboard-period" htmlFor="dashboard-period">Период продаж<Select id="dashboard-period" value={period} onValueChange={setPeriod}
       options={[{value: 'today', label: 'Сегодня'}, {value: 'week', label: 'Последние 7 дней'}]} /></label>}
     <div className="dashboard-stats">
@@ -100,9 +100,10 @@ export function Dashboard({request, admin, query, navigate}: {request: Request; 
     <div className="dashboard-tray">
       <section className="panel" aria-labelledby="dashboard-bouquets">
         <div className="section-heading"><h2 id="dashboard-bouquets">Витрина букетов</h2><RouteLink navigate={navigate} href="/bouquets">Вся витрина</RouteLink></div>
-        <Result result={bouquets}>{items => items.length ? <ul className="dashboard-items">{items.slice(0, 3).map(item =>
-          <li key={item.id} className="section-heading"><RouteLink navigate={navigate} href={`/bouquets/${item.id}`}><ItemName name={item.name} /></RouteLink>
-            <span className="numeric">{money(item.price)}</span></li>)}</ul> : <p>На витрине пока нет букетов</p>}</Result>
+        <Result result={bouquets}>{items => <>{items.length ? <ul className="dashboard-items">{items.slice(0, 3).map(item =>
+          <li key={item.id} className="section-heading"><RouteLink navigate={navigate} aria-haspopup="dialog" href={`/bouquets/${item.id}`}><ItemName name={item.name} /></RouteLink>
+            <span className="numeric">{money(item.price)}</span></li>)}</ul> : <p>На витрине пока нет букетов</p>}
+          {bouquetPreview && <BouquetComponents preview={bouquetPreview} bouquets={items} />}</>}</Result>
         <div><Button variant="outline" onClick={() => navigate('bouquets/new')}>Собрать букет</Button></div>
       </section>
       <section className="panel" aria-labelledby="dashboard-recipes">
@@ -115,5 +116,5 @@ export function Dashboard({request, admin, query, navigate}: {request: Request; 
         {admin && <div><Button variant="outline" onClick={() => navigate('recipes/new')}>Новый рецепт</Button></div>}
       </section>
     </div>
-  </div>
+  </SectionPage>
 }

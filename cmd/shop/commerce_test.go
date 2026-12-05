@@ -74,8 +74,9 @@ func testCommerce(t *testing.T, db *sql.DB, request func(string, string, any, *h
 	post("/api/recipes", recipe, seller, 403)
 	recipeID := readID(post("/api/recipes", recipe, admin, 200))
 	price := int64(450000)
-	assembly := assemblyInput{RecipeID: recipeID, Name: "Пять роз", Price: &price, Components: []component{
-		{ProductID: rose, Quantity: 5, Batches: []batchChoice{{BatchID: newRose, Quantity: 5}}}, {ProductID: wrap, Quantity: 1},
+	assembly := assemblyInput{RecipeID: recipeID, Name: "Пять роз", Price: &price, Components: []assemblyComponent{
+		{component: component{ProductID: rose, Quantity: 5, Batches: []batchChoice{{BatchID: newRose, Quantity: 5}}}},
+		{component: component{ProductID: wrap, Quantity: 1}},
 	}}
 	bouquetBody := jsonObject{"recipe_id": recipeID, "name": assembly.Name, "price": price, "components": assembly.Components}
 	bouquetID := readID(post("/api/bouquets", bouquetBody, seller, 200))
@@ -126,7 +127,13 @@ func testCommerce(t *testing.T, db *sql.DB, request func(string, string, any, *h
 	call("GET", "/api/movements", nil, seller, 200)
 	call("GET", "/api/sales", nil, seller, 200)
 
-	assembly.Components = components
+	manualComponentPrice := int64(80000)
+	assembly.Components = []assemblyComponent{
+		{component: components[0], UnitPrice: &manualComponentPrice},
+		{component: components[1]},
+	}
+	recommendation := int64(460000)
+	assembly.Recommendation = &recommendation
 	assembly.Fee = 10000
 	free := int64(0)
 	direct := readID(post("/api/sales", jsonObject{"payment": "cash", "total": 0, "lines": []saleChoice{
@@ -140,6 +147,9 @@ func testCommerce(t *testing.T, db *sql.DB, request func(string, string, any, *h
 		{Line: 1, Quantity: 1, disposition: disposition{Outcome: "display"}}}}, seller, 200)
 	ready := scalar("SELECT id FROM bouquets WHERE status='display'")
 	want(scalar("SELECT price FROM bouquets WHERE id=$1", ready), price)
+	want(scalar("SELECT recommendation FROM bouquets WHERE id=$1", ready), recommendation)
+	want(scalar("SELECT cost FROM bouquets WHERE id=$1", ready), 226000)
+	want(scalar("SELECT retail FROM products WHERE id=$1", rose), 95000)
 	discardSale := readID(post("/api/sales", jsonObject{"payment": "cash", "lines": []saleChoice{
 		{BouquetID: ready, component: component{Quantity: 1}},
 	}}, seller, 200))
