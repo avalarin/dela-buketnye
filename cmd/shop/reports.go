@@ -39,7 +39,7 @@ func (s *server) reports(w http.ResponseWriter, r *http.Request, _ user) {
  SELECT p.name,m.reason,-m.quantity AS quantity,-m.quantity*l.cost AS cost
  FROM stock_movements m JOIN batches b ON b.id=m.batch_id JOIN products p ON p.id=b.product_id
  JOIN receipt_lines l ON l.receipt_id=b.receipt_id AND l.product_id=b.product_id,bounds
- WHERE m.reason IN ('wilt','spoilage','damage','shortage','other','bouquet_loss') AND m.quantity<0
+ WHERE m.reason IN ('wilt','spoilage','damage','shortage','other','bouquet_loss','inventory_shortage') AND m.quantity<0
  AND m.created_at>=start_at AND m.created_at<end_at
  UNION ALL
  SELECT b.name,m.reason,-m.quantity,-m.quantity*b.cost FROM bouquet_movements m

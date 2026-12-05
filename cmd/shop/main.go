@@ -109,7 +109,7 @@ func (s *server) routes() http.Handler {
 	if err != nil {
 		panic(err)
 	}
-	for _, path := range []string{"/clients", "/clients/{id}", "/loyalty", "/reports", "/shop", "/staff", "/categories", "/products", "/receipts", "/receipts/{draft}", "/batches", "/movements", "/recipes", "/recipes/{recipe}", "/bouquets", "/bouquets/new", "/sales", "/sales/{sale}", "/sales/{sale}/{action}"} {
+	for _, path := range []string{"/clients", "/clients/{id}", "/loyalty", "/reports", "/shop", "/staff", "/categories", "/products", "/receipts", "/receipts/{draft}", "/batches", "/inventory", "/movements", "/recipes", "/recipes/{recipe}", "/bouquets", "/bouquets/{bouquet}", "/bouquets/new/{recipe}", "/sales", "/sales/{sale}", "/sales/{sale}/{action}"} {
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
 			http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(index))
 		})

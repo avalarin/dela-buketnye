@@ -1,3 +1,4 @@
+import {PanelPage} from './components/section-page'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button } from './components/ui/button'
@@ -67,10 +68,8 @@ export function Categories({request}: {request: Request}) {
   const dismiss = () => setEditor(undefined)
   const targets = (categories ?? []).filter(c => editor?.mode === 'delete' && c.id !== editor.category.id)
     .map(c => ({value: c.id, label: c.name}))
-  return <section className="panel">
-    <div className="section-heading"><h1>Категории товаров</h1>
-      <Button onClick={() => open({mode: 'create'})}>Добавить категорию</Button>
-    </div>
+  return <PanelPage title="Категории товаров" panelClassName="stock">
+    <Button onClick={() => open({mode: 'create'})}>Добавить категорию</Button>
     {loadError && <p role="alert" className="notice error">{loadError}</p>}
     {!categories && !loadError && <p role="status">Загрузка…</p>}
     {categories?.length === 1 && <p>Добавьте ещё одну категорию, чтобы удалить текущую.</p>}
@@ -101,5 +100,5 @@ export function Categories({request}: {request: Request}) {
         </div>
       </form>
     </Dialog>}
-  </section>
+  </PanelPage>
 }

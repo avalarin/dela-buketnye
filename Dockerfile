@@ -1,4 +1,4 @@
-FROM node:24-bookworm-slim AS web
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS web
 WORKDIR /src
 COPY web/package*.json ./
 RUN npm ci --no-audit --no-fund
@@ -6,14 +6,16 @@ COPY web/ .
 ARG E2E_COVERAGE=0
 RUN E2E_COVERAGE=$E2E_COVERAGE npm run build
 
-FROM golang:1.26.4-bookworm AS build
+FROM --platform=$BUILDPLATFORM golang:1.26.4-bookworm AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd cmd
 COPY migrations migrations
 COPY --from=web /src/dist/ cmd/shop/public/
-RUN CGO_ENABLED=0 go build -trimpath -o /shop ./cmd/shop
+ARG TARGETOS
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -o /shop ./cmd/shop
 
 FROM debian:12-slim
 ARG REVISION

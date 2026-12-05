@@ -41,7 +41,12 @@ func (s *server) stockTimezone(w http.ResponseWriter, r *http.Request, _ user) {
 }
 
 func (s *server) stockRoutes(mux *http.ServeMux) {
+	s.inventoryRoutes(mux)
 	mux.HandleFunc("GET /api/stock/timezone", s.authorize("", s.stockTimezone))
+	mux.HandleFunc("GET /api/product-image-catalog", s.authorize("admin", func(w http.ResponseWriter, _ *http.Request, _ user) {
+		reply(w, 200, json.RawMessage(productCatalogJSON))
+	}))
+	mux.HandleFunc("GET /api/products/{id}/photo", s.authorize("", s.productPhoto))
 	mux.HandleFunc("GET /api/products", s.authorize("", s.products))
 	mux.HandleFunc("POST /api/products", s.authorize("admin", s.saveProduct))
 	mux.HandleFunc("PUT /api/products/{id}", s.authorize("admin", s.saveProduct))
@@ -68,8 +73,10 @@ func (s *server) stockList(w http.ResponseWriter, r *http.Request, query string)
 func (s *server) products(w http.ResponseWriter, r *http.Request, _ user) {
 	s.stockList(w, r, `SELECT coalesce(jsonb_agg(row ORDER BY name,id),'[]') FROM (
  SELECT p.id,p.name,p.category,c.name AS category_name,p.retail,trim_scale(p.markup)::text AS markup,
- coalesce((SELECT sum(remaining) FROM batches WHERE product_id=p.id),0) AS remaining
- FROM products p JOIN product_categories c ON c.id=p.category) row`)
+ coalesce((SELECT sum(remaining) FROM batches WHERE product_id=p.id),0) AS remaining,
+ p.photo_key, pp.revision AS photo_revision
+ FROM products p JOIN product_categories c ON c.id=p.category
+ LEFT JOIN product_photos pp ON pp.product_id=p.id) row`)
 }
 
 func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {
@@ -100,8 +107,9 @@ func (s *server) saveProduct(w http.ResponseWriter, r *http.Request, _ user) {
 		Name     string          `json:"name"`
 		Category string          `json:"category"`
 		Markup   json.RawMessage `json:"markup"`
+		Photo    json.RawMessage `json:"photo"`
 	}
-	if !read(w, r, &input) {
+	if !readLimit(w, r, &input, 6<<20) {
 		return
 	}
 	input.Name = strings.TrimSpace(input.Name)
@@ -114,6 +122,19 @@ func (s *server) saveProduct(w http.ResponseWriter, r *http.Request, _ user) {
 		if err := json.Unmarshal(input.Markup, &markup); err != nil || markup != nil && !validMarkup(*markup) {
 			fail(w, 400, "Введите наценку от −100 до 10000% с точностью до четырёх знаков")
 			return
+		}
+	}
+	var photo productPhotoInput
+	var photoKey *string
+	if input.Photo != nil {
+		var err error
+		photo, err = parseProductPhoto(input.Photo)
+		if err != nil {
+			fail(w, 400, err.Error())
+			return
+		}
+		if photo.Key != "" {
+			photoKey = &photo.Key
 		}
 	}
 	var id int64
@@ -144,15 +165,22 @@ func (s *server) saveProduct(w http.ResponseWriter, r *http.Request, _ user) {
 		return
 	}
 	if r.Method == "POST" {
-		err = tx.QueryRowContext(ctx, "INSERT INTO products(name,category,markup) VALUES($1,$2,$3) RETURNING id", input.Name, category, markup).Scan(&id)
+		err = tx.QueryRowContext(ctx, "INSERT INTO products(name,category,markup,photo_key) VALUES($1,$2,$3,$4) RETURNING id", input.Name, category, markup, photoKey).Scan(&id)
 	} else {
 		err = tx.QueryRowContext(ctx, `UPDATE products SET name=$1,category=$2,
-			markup=CASE WHEN $3 THEN $4::numeric ELSE markup END WHERE id=$5 RETURNING id`,
-			input.Name, category, input.Markup != nil, markup, id).Scan(&id)
+			markup=CASE WHEN $3 THEN $4::numeric ELSE markup END,
+			photo_key=CASE WHEN $5 THEN $6 ELSE photo_key END WHERE id=$7 RETURNING id`,
+			input.Name, category, input.Markup != nil, markup, input.Photo != nil, photoKey, id).Scan(&id)
 	}
 	if err != nil {
 		stockError(w, err)
 		return
+	}
+	if input.Photo != nil {
+		if err = saveProductPhoto(ctx, tx, id, photo); err != nil {
+			internal(w, err)
+			return
+		}
 	}
 	if err = tx.Commit(); err != nil {
 		internal(w, err)

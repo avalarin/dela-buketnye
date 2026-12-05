@@ -1,0 +1,1277 @@
+[
+  {
+    "key": "rose-1",
+    "name": "Роза · красная",
+    "keywords": "rose rosa раушан раушангүл эквадор кения голландия моноголовая Красная красный красное red қызыл Ред Наоми Red Naomi Эксплорер Explorer Фридом Freedom"
+  },
+  {
+    "key": "spray-rose-1",
+    "name": "Кустовая роза · белая",
+    "keywords": "spray rose спрей роза кустовая раушан Белая белый белое white ақ Сноуфлейк Snowflake"
+  },
+  {
+    "key": "hydrangea-1",
+    "name": "Гортензия · белая",
+    "keywords": "гидрангея гидрангия hydrangea Белая белый белое white ақ"
+  },
+  {
+    "key": "carnation-1",
+    "name": "Гвоздика · белая",
+    "keywords": "диантус dianthus carnation қалампыр Белая белый белое white ақ"
+  },
+  {
+    "key": "eustoma-1",
+    "name": "Эустома · белая",
+    "keywords": "лизиантус лизиант эустома lisianthus eustoma ирландская роза Белая белый белое white ақ"
+  },
+  {
+    "key": "spray-chrysanthemum-1",
+    "name": "Кустовая хризантема · белая",
+    "keywords": "spray chrysanthemum хризантема кустовая бақытгүл Белая белый белое white ақ Балтика Baltica ромашковая"
+  },
+  {
+    "key": "chrysanthemum-1",
+    "name": "Одноголовая хризантема · белая",
+    "keywords": "chrysanthemum хризантема одноголовая крупноцветковая бақытгүл Белая белый белое white ақ Антонов Antonov"
+  },
+  {
+    "key": "peony-1",
+    "name": "Пион · белый",
+    "keywords": "сәлдегүл шұғынық peony paeonia Белая белый белое white ақ Дюшес де Немур Duchesse de Nemours Фестива Максима Festiva Maxima"
+  },
+  {
+    "key": "gerbera-1",
+    "name": "Гербера · белая",
+    "keywords": "gerbera гербера Белая белый белое white ақ"
+  },
+  {
+    "key": "stock-1",
+    "name": "Маттиола · белая",
+    "keywords": "матиола левкой matthiola stock Белая белый белое white ақ"
+  },
+  {
+    "key": "tulip-1",
+    "name": "Тюльпан · белый",
+    "keywords": "tulip tulipa қызғалдақ жауқазын Белая белый белое white ақ Антарктика Antarctica"
+  },
+  {
+    "key": "double-tulip-1",
+    "name": "Махровый тюльпан · белый",
+    "keywords": "double tulip пионовидный қызғалдақ Белая белый белое white ақ Маунт Такома Mount Tacoma"
+  },
+  {
+    "key": "alstroemeria-1",
+    "name": "Альстромерия · белая",
+    "keywords": "алстромерия альстремерия alstroemeria перуанская лилия Белая белый белое white ақ"
+  },
+  {
+    "key": "garden-rose-1",
+    "name": "Пионовидная роза · белая",
+    "keywords": "пионовидка garden rose david austin дэвид остин раушан Белая белый белое white ақ Уайт Охара Уайт О Хара White O’Hara"
+  },
+  {
+    "key": "lily-1",
+    "name": "Лилия · белая",
+    "keywords": "лилии лалагүл lily lilium Белая белый белое white ақ Касабланка Casa Blanca"
+  },
+  {
+    "key": "ranunculus-1",
+    "name": "Ранункулюс · белый",
+    "keywords": "ранункулус лютик азиатский ranunculus клуни клони cloni Белая белый белое white ақ"
+  },
+  {
+    "key": "mix-1",
+    "name": "Ромашка белая",
+    "keywords": "түймедақ chamomile daisy матрикария"
+  },
+  {
+    "key": "orchid-1",
+    "name": "Орхидея цимбидиум · белая",
+    "keywords": "цимбидиум cymbidium орхидея orchid ветка Белая белый белое white ақ"
+  },
+  {
+    "key": "seasonal-1",
+    "name": "Фрезия фиолетовая",
+    "keywords": "freesia"
+  },
+  {
+    "key": "delphinium-1",
+    "name": "Дельфиниум · белый",
+    "keywords": "дельфинум шпорник живокость delphinium Белая белый белое white ақ"
+  },
+  {
+    "key": "calla-1",
+    "name": "Калла · белая",
+    "keywords": "каллы зантедеския calla zantedeschia белокрыльник Белая белый белое white ақ"
+  },
+  {
+    "key": "dahlia-1",
+    "name": "Георгин · белый",
+    "keywords": "георгина dahlia Белая белый белое white ақ"
+  },
+  {
+    "key": "stems-1",
+    "name": "Гладиолус белый",
+    "keywords": "шпажник gladiolus"
+  },
+  {
+    "key": "accents-1",
+    "name": "Вибурнум зелёный",
+    "keywords": "viburnum калина бульденеж snowball"
+  },
+  {
+    "key": "rose-2",
+    "name": "Роза · белая",
+    "keywords": "rose rosa раушан раушангүл эквадор кения голландия моноголовая Белая белый белое white ақ Плая Бланка Playa Blanca Аваланж Avalanche"
+  },
+  {
+    "key": "spray-rose-2",
+    "name": "Кустовая роза · нежно-розовая",
+    "keywords": "spray rose спрей роза кустовая раушан Нежно-розовая нежно розовый светло-розовый pink қызғылт Бомбастик Bombastic Лавли Лидия Lovely Lydia"
+  },
+  {
+    "key": "hydrangea-2",
+    "name": "Гортензия · кремовая",
+    "keywords": "гидрангея гидрангия hydrangea Кремовая кремовый айвори ivory cream"
+  },
+  {
+    "key": "carnation-2",
+    "name": "Гвоздика · кремовая",
+    "keywords": "диантус dianthus carnation қалампыр Кремовая кремовый айвори ivory cream"
+  },
+  {
+    "key": "eustoma-2",
+    "name": "Эустома · пудровая",
+    "keywords": "лизиантус лизиант эустома lisianthus eustoma ирландская роза Пудровая пудровый blush розовый қызғылт"
+  },
+  {
+    "key": "spray-chrysanthemum-2",
+    "name": "Кустовая хризантема · кремовая",
+    "keywords": "spray chrysanthemum хризантема кустовая бақытгүл Кремовая кремовый айвори ivory cream"
+  },
+  {
+    "key": "chrysanthemum-2",
+    "name": "Одноголовая хризантема · кремовая",
+    "keywords": "chrysanthemum хризантема одноголовая крупноцветковая бақытгүл Кремовая кремовый айвори ivory cream"
+  },
+  {
+    "key": "peony-2",
+    "name": "Пион · кремовый",
+    "keywords": "сәлдегүл шұғынық peony paeonia Кремовая кремовый айвори ivory cream Ширли Темпл Shirley Temple"
+  },
+  {
+    "key": "gerbera-2",
+    "name": "Гербера · кремовая",
+    "keywords": "gerbera гербера Кремовая кремовый айвори ivory cream"
+  },
+  {
+    "key": "stock-2",
+    "name": "Маттиола · кремовая",
+    "keywords": "матиола левкой matthiola stock Кремовая кремовый айвори ivory cream"
+  },
+  {
+    "key": "tulip-2",
+    "name": "Тюльпан · кремовый",
+    "keywords": "tulip tulipa қызғалдақ жауқазын Кремовая кремовый айвори ivory cream"
+  },
+  {
+    "key": "double-tulip-2",
+    "name": "Махровый тюльпан · кремовый",
+    "keywords": "double tulip пионовидный қызғалдақ Кремовая кремовый айвори ivory cream"
+  },
+  {
+    "key": "alstroemeria-2",
+    "name": "Альстромерия · кремовая",
+    "keywords": "алстромерия альстремерия alstroemeria перуанская лилия Кремовая кремовый айвори ivory cream"
+  },
+  {
+    "key": "garden-rose-2",
+    "name": "Пионовидная роза · кремовая",
+    "keywords": "пионовидка garden rose david austin дэвид остин раушан Кремовая кремовый айвори ivory cream Пейшенс Patience"
+  },
+  {
+    "key": "lily-2",
+    "name": "Лилия · кремовая",
+    "keywords": "лилии лалагүл lily lilium Кремовая кремовый айвори ivory cream"
+  },
+  {
+    "key": "ranunculus-2",
+    "name": "Ранункулюс · кремовый",
+    "keywords": "ранункулус лютик азиатский ranunculus клуни клони cloni Кремовая кремовый айвори ivory cream"
+  },
+  {
+    "key": "mix-2",
+    "name": "Подсолнух",
+    "keywords": "күнбағыс sunflower гелиантус"
+  },
+  {
+    "key": "orchid-2",
+    "name": "Орхидея цимбидиум · кремовая",
+    "keywords": "цимбидиум cymbidium орхидея orchid ветка Кремовая кремовый айвори ivory cream"
+  },
+  {
+    "key": "seasonal-2",
+    "name": "Фрезия белая",
+    "keywords": "freesia"
+  },
+  {
+    "key": "delphinium-2",
+    "name": "Дельфиниум · кремовый",
+    "keywords": "дельфинум шпорник живокость delphinium Кремовая кремовый айвори ivory cream"
+  },
+  {
+    "key": "calla-2",
+    "name": "Калла · кремовая",
+    "keywords": "каллы зантедеския calla zantedeschia белокрыльник Кремовая кремовый айвори ivory cream"
+  },
+  {
+    "key": "dahlia-2",
+    "name": "Георгин · кремовый",
+    "keywords": "георгина dahlia Кремовая кремовый айвори ivory cream"
+  },
+  {
+    "key": "stems-2",
+    "name": "Гладиолус розовый",
+    "keywords": "шпажник gladiolus"
+  },
+  {
+    "key": "accents-2",
+    "name": "Гиперикум красный",
+    "keywords": "hypericum зверобой ягоды"
+  },
+  {
+    "key": "rose-3",
+    "name": "Роза · кремовая",
+    "keywords": "rose rosa раушан раушангүл эквадор кения голландия моноголовая Кремовая кремовый айвори ivory cream Мондиаль Mondial Венделла Vendela"
+  },
+  {
+    "key": "spray-rose-3",
+    "name": "Кустовая роза · ярко-розовая",
+    "keywords": "spray rose спрей роза кустовая раушан Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт Хот Бабблс Hot Bubbles"
+  },
+  {
+    "key": "hydrangea-3",
+    "name": "Гортензия · зелёная",
+    "keywords": "гидрангея гидрангия hydrangea Зелёная зелёный зеленый лайм green жасыл"
+  },
+  {
+    "key": "carnation-3",
+    "name": "Гвоздика · жёлтая",
+    "keywords": "диантус dianthus carnation қалампыр Жёлтая желтый жёлтый yellow сары"
+  },
+  {
+    "key": "eustoma-3",
+    "name": "Эустома · фиолетовая",
+    "keywords": "лизиантус лизиант эустома lisianthus eustoma ирландская роза Фиолетовая фиолетовый purple күлгін"
+  },
+  {
+    "key": "spray-chrysanthemum-3",
+    "name": "Кустовая хризантема · жёлтая",
+    "keywords": "spray chrysanthemum хризантема кустовая бақытгүл Жёлтая желтый жёлтый yellow сары Бакарди Bacardi"
+  },
+  {
+    "key": "chrysanthemum-3",
+    "name": "Одноголовая хризантема · жёлтая",
+    "keywords": "chrysanthemum хризантема одноголовая крупноцветковая бақытгүл Жёлтая желтый жёлтый yellow сары"
+  },
+  {
+    "key": "peony-3",
+    "name": "Пион · жёлтый",
+    "keywords": "сәлдегүл шұғынық peony paeonia Жёлтая желтый жёлтый yellow сары Бартзелла Bartzella"
+  },
+  {
+    "key": "gerbera-3",
+    "name": "Гербера · жёлтая",
+    "keywords": "gerbera гербера Жёлтая желтый жёлтый yellow сары"
+  },
+  {
+    "key": "stock-3",
+    "name": "Маттиола · жёлтая",
+    "keywords": "матиола левкой matthiola stock Жёлтая желтый жёлтый yellow сары"
+  },
+  {
+    "key": "tulip-3",
+    "name": "Тюльпан · жёлтый",
+    "keywords": "tulip tulipa қызғалдақ жауқазын Жёлтая желтый жёлтый yellow сары Стронг Голд Strong Gold"
+  },
+  {
+    "key": "double-tulip-3",
+    "name": "Махровый тюльпан · жёлтый",
+    "keywords": "double tulip пионовидный қызғалдақ Жёлтая желтый жёлтый yellow сары Монте Карло Monte Carlo"
+  },
+  {
+    "key": "alstroemeria-3",
+    "name": "Альстромерия · жёлтая",
+    "keywords": "алстромерия альстремерия alstroemeria перуанская лилия Жёлтая желтый жёлтый yellow сары"
+  },
+  {
+    "key": "garden-rose-3",
+    "name": "Пионовидная роза · нежно-розовая",
+    "keywords": "пионовидка garden rose david austin дэвид остин раушан Нежно-розовая нежно розовый светло-розовый pink қызғылт Пинк Охара Пинк О Хара Pink O’Hara"
+  },
+  {
+    "key": "lily-3",
+    "name": "Лилия · жёлтая",
+    "keywords": "лилии лалагүл lily lilium Жёлтая желтый жёлтый yellow сары"
+  },
+  {
+    "key": "ranunculus-3",
+    "name": "Ранункулюс · жёлтый",
+    "keywords": "ранункулус лютик азиатский ranunculus клуни клони cloni Жёлтая желтый жёлтый yellow сары"
+  },
+  {
+    "key": "mix-3",
+    "name": "Нарцисс жёлтый",
+    "keywords": "нәркес narcissus daffodil"
+  },
+  {
+    "key": "orchid-3",
+    "name": "Орхидея цимбидиум · жёлтая",
+    "keywords": "цимбидиум cymbidium орхидея orchid ветка Жёлтая желтый жёлтый yellow сары"
+  },
+  {
+    "key": "seasonal-3",
+    "name": "Сирень сиреневая",
+    "keywords": "бөртегүл lilac syringa"
+  },
+  {
+    "key": "delphinium-3",
+    "name": "Дельфиниум · голубой",
+    "keywords": "дельфинум шпорник живокость delphinium Голубая голубой light blue көгілдір"
+  },
+  {
+    "key": "calla-3",
+    "name": "Калла · жёлтая",
+    "keywords": "каллы зантедеския calla zantedeschia белокрыльник Жёлтая желтый жёлтый yellow сары"
+  },
+  {
+    "key": "dahlia-3",
+    "name": "Георгин · жёлтый",
+    "keywords": "георгина dahlia Жёлтая желтый жёлтый yellow сары"
+  },
+  {
+    "key": "stems-3",
+    "name": "Антуриум красный",
+    "keywords": "anthurium"
+  },
+  {
+    "key": "accents-3",
+    "name": "Эвкалипт цинерея",
+    "keywords": "eucalyptus cinerea пепельный"
+  },
+  {
+    "key": "rose-4",
+    "name": "Роза · нежно-розовая",
+    "keywords": "rose rosa раушан раушангүл эквадор кения голландия моноголовая Нежно-розовая нежно розовый светло-розовый pink қызғылт Пинк Мондиаль Pink Mondial Свит Аваланж Sweet Avalanche"
+  },
+  {
+    "key": "spray-rose-4",
+    "name": "Кустовая роза · жёлтая",
+    "keywords": "spray rose спрей роза кустовая раушан Жёлтая желтый жёлтый yellow сары"
+  },
+  {
+    "key": "hydrangea-4",
+    "name": "Гортензия · голубая",
+    "keywords": "гидрангея гидрангия hydrangea Голубая голубой light blue көгілдір"
+  },
+  {
+    "key": "carnation-4",
+    "name": "Гвоздика · оранжевая",
+    "keywords": "диантус dianthus carnation қалампыр Оранжевая оранжевый orange қызғылт сары"
+  },
+  {
+    "key": "eustoma-4",
+    "name": "Эустома · лавандовая",
+    "keywords": "лизиантус лизиант эустома lisianthus eustoma ирландская роза Лавандовая лавандовый лаванда lavender"
+  },
+  {
+    "key": "spray-chrysanthemum-4",
+    "name": "Кустовая хризантема · оранжевая",
+    "keywords": "spray chrysanthemum хризантема кустовая бақытгүл Оранжевая оранжевый orange қызғылт сары"
+  },
+  {
+    "key": "chrysanthemum-4",
+    "name": "Одноголовая хризантема · оранжевая",
+    "keywords": "chrysanthemum хризантема одноголовая крупноцветковая бақытгүл Оранжевая оранжевый orange қызғылт сары"
+  },
+  {
+    "key": "peony-4",
+    "name": "Пион · коралловый",
+    "keywords": "сәлдегүл шұғынық peony paeonia Коралловая коралловый coral Корал Шарм Coral Charm Корал Сансет Coral Sunset"
+  },
+  {
+    "key": "gerbera-4",
+    "name": "Гербера · оранжевая",
+    "keywords": "gerbera гербера Оранжевая оранжевый orange қызғылт сары"
+  },
+  {
+    "key": "stock-4",
+    "name": "Маттиола · персиковая",
+    "keywords": "матиола левкой matthiola stock Персиковая персиковый peach"
+  },
+  {
+    "key": "tulip-4",
+    "name": "Тюльпан · оранжевый",
+    "keywords": "tulip tulipa қызғалдақ жауқазын Оранжевая оранжевый orange қызғылт сары"
+  },
+  {
+    "key": "double-tulip-4",
+    "name": "Махровый тюльпан · оранжевый",
+    "keywords": "double tulip пионовидный қызғалдақ Оранжевая оранжевый orange қызғылт сары Оранж Принцесс Orange Princess"
+  },
+  {
+    "key": "alstroemeria-4",
+    "name": "Альстромерия · оранжевая",
+    "keywords": "алстромерия альстремерия alstroemeria перуанская лилия Оранжевая оранжевый orange қызғылт сары"
+  },
+  {
+    "key": "garden-rose-4",
+    "name": "Пионовидная роза · ярко-розовая",
+    "keywords": "пионовидка garden rose david austin дэвид остин раушан Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт Принцесс Киши Princess Kishi"
+  },
+  {
+    "key": "lily-4",
+    "name": "Лилия · оранжевая",
+    "keywords": "лилии лалагүл lily lilium Оранжевая оранжевый orange қызғылт сары"
+  },
+  {
+    "key": "ranunculus-4",
+    "name": "Ранункулюс · оранжевый",
+    "keywords": "ранункулус лютик азиатский ranunculus клуни клони cloni Оранжевая оранжевый orange қызғылт сары"
+  },
+  {
+    "key": "mix-4",
+    "name": "Ирис синий",
+    "keywords": "iris касатик көк"
+  },
+  {
+    "key": "orchid-4",
+    "name": "Орхидея цимбидиум · оранжевая",
+    "keywords": "цимбидиум cymbidium орхидея orchid ветка Оранжевая оранжевый orange қызғылт сары"
+  },
+  {
+    "key": "seasonal-4",
+    "name": "Мимоза жёлтая",
+    "keywords": "акация серебристая mimosa acacia"
+  },
+  {
+    "key": "delphinium-4",
+    "name": "Дельфиниум · синий",
+    "keywords": "дельфинум шпорник живокость delphinium Синяя синий blue көк"
+  },
+  {
+    "key": "calla-4",
+    "name": "Калла · оранжевая",
+    "keywords": "каллы зантедеския calla zantedeschia белокрыльник Оранжевая оранжевый orange қызғылт сары"
+  },
+  {
+    "key": "dahlia-4",
+    "name": "Георгин · оранжевый",
+    "keywords": "георгина dahlia Оранжевая оранжевый orange қызғылт сары"
+  },
+  {
+    "key": "stems-4",
+    "name": "Антуриум белый",
+    "keywords": "anthurium"
+  },
+  {
+    "key": "accents-4",
+    "name": "Рускус итальянский",
+    "keywords": "иглица ruscus italy зелень"
+  },
+  {
+    "key": "rose-5",
+    "name": "Роза · ярко-розовая",
+    "keywords": "rose rosa раушан раушангүл эквадор кения голландия моноголовая Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт Пинк Флойд Pink Floyd"
+  },
+  {
+    "key": "spray-rose-5",
+    "name": "Кустовая роза · кремовая",
+    "keywords": "spray rose спрей роза кустовая раушан Кремовая кремовый айвори ivory cream Мисс Бомбастик Miss Bombastic"
+  },
+  {
+    "key": "hydrangea-5",
+    "name": "Гортензия · синяя",
+    "keywords": "гидрангея гидрангия hydrangea Синяя синий blue көк"
+  },
+  {
+    "key": "carnation-5",
+    "name": "Гвоздика · красная",
+    "keywords": "диантус dianthus carnation қалампыр Красная красный красное red қызыл"
+  },
+  {
+    "key": "eustoma-5",
+    "name": "Эустома · зелёная",
+    "keywords": "лизиантус лизиант эустома lisianthus eustoma ирландская роза Зелёная зелёный зеленый лайм green жасыл"
+  },
+  {
+    "key": "spray-chrysanthemum-5",
+    "name": "Кустовая хризантема · бордовая",
+    "keywords": "spray chrysanthemum хризантема кустовая бақытгүл Бордовая бордовый винный burgundy"
+  },
+  {
+    "key": "chrysanthemum-5",
+    "name": "Одноголовая хризантема · бордовая",
+    "keywords": "chrysanthemum хризантема одноголовая крупноцветковая бақытгүл Бордовая бордовый винный burgundy"
+  },
+  {
+    "key": "peony-5",
+    "name": "Пион · красный",
+    "keywords": "сәлдегүл шұғынық peony paeonia Красная красный красное red қызыл Ред Шарм Red Charm"
+  },
+  {
+    "key": "gerbera-5",
+    "name": "Гербера · красная",
+    "keywords": "gerbera гербера Красная красный красное red қызыл"
+  },
+  {
+    "key": "stock-5",
+    "name": "Маттиола · бордовая",
+    "keywords": "матиола левкой matthiola stock Бордовая бордовый винный burgundy"
+  },
+  {
+    "key": "tulip-5",
+    "name": "Тюльпан · красный",
+    "keywords": "tulip tulipa қызғалдақ жауқазын Красная красный красное red қызыл Стронг Лав Strong Love"
+  },
+  {
+    "key": "double-tulip-5",
+    "name": "Махровый тюльпан · красный",
+    "keywords": "double tulip пионовидный қызғалдақ Красная красный красное red қызыл Абба Abba"
+  },
+  {
+    "key": "alstroemeria-5",
+    "name": "Альстромерия · красная",
+    "keywords": "алстромерия альстремерия alstroemeria перуанская лилия Красная красный красное red қызыл"
+  },
+  {
+    "key": "garden-rose-5",
+    "name": "Пионовидная роза · персиковая",
+    "keywords": "пионовидка garden rose david austin дэвид остин раушан Персиковая персиковый peach Джульетта Juliet"
+  },
+  {
+    "key": "lily-5",
+    "name": "Лилия · красная",
+    "keywords": "лилии лалагүл lily lilium Красная красный красное red қызыл"
+  },
+  {
+    "key": "ranunculus-5",
+    "name": "Ранункулюс · красный",
+    "keywords": "ранункулус лютик азиатский ranunculus клуни клони cloni Красная красный красное red қызыл"
+  },
+  {
+    "key": "mix-5",
+    "name": "Ирис фиолетовый",
+    "keywords": "iris касатик күлгін"
+  },
+  {
+    "key": "orchid-5",
+    "name": "Орхидея цимбидиум · бордовая",
+    "keywords": "цимбидиум cymbidium орхидея orchid ветка Бордовая бордовый винный burgundy"
+  },
+  {
+    "key": "seasonal-5",
+    "name": "Протея розовая",
+    "keywords": "protea королевская king"
+  },
+  {
+    "key": "delphinium-5",
+    "name": "Дельфиниум · сине-фиолетовый",
+    "keywords": "дельфинум шпорник живокость delphinium Сине-фиолетовая сине фиолетовый violet"
+  },
+  {
+    "key": "calla-5",
+    "name": "Калла · красная",
+    "keywords": "каллы зантедеския calla zantedeschia белокрыльник Красная красный красное red қызыл"
+  },
+  {
+    "key": "dahlia-5",
+    "name": "Георгин · красный",
+    "keywords": "георгина dahlia Красная красный красное red қызыл"
+  },
+  {
+    "key": "stems-5",
+    "name": "Орхидея фаленопсис · розовая",
+    "keywords": "phalaenopsis орхидея orchid"
+  },
+  {
+    "key": "accents-5",
+    "name": "Писташ",
+    "keywords": "pistache pistacia фисташка зелень"
+  },
+  {
+    "key": "rose-6",
+    "name": "Роза · оранжевая",
+    "keywords": "rose rosa раушан раушангүл эквадор кения голландия моноголовая Оранжевая оранжевый orange қызғылт сары Хай Мэджик High Magic Джумелия Джумилия Jumilia"
+  },
+  {
+    "key": "spray-rose-6",
+    "name": "Кустовая роза · персиковая",
+    "keywords": "spray rose спрей роза кустовая раушан Персиковая персиковый peach Яна Jana"
+  },
+  {
+    "key": "hydrangea-6",
+    "name": "Гортензия · нежно-розовая",
+    "keywords": "гидрангея гидрангия hydrangea Нежно-розовая нежно розовый светло-розовый pink қызғылт"
+  },
+  {
+    "key": "carnation-6",
+    "name": "Гвоздика · нежно-розовая",
+    "keywords": "диантус dianthus carnation қалампыр Нежно-розовая нежно розовый светло-розовый pink қызғылт"
+  },
+  {
+    "key": "eustoma-6",
+    "name": "Эустома · кремовая",
+    "keywords": "лизиантус лизиант эустома lisianthus eustoma ирландская роза Кремовая кремовый айвори ivory cream"
+  },
+  {
+    "key": "spray-chrysanthemum-6",
+    "name": "Кустовая хризантема · нежно-розовая",
+    "keywords": "spray chrysanthemum хризантема кустовая бақытгүл Нежно-розовая нежно розовый светло-розовый pink қызғылт"
+  },
+  {
+    "key": "chrysanthemum-6",
+    "name": "Одноголовая хризантема · нежно-розовая",
+    "keywords": "chrysanthemum хризантема одноголовая крупноцветковая бақытгүл Нежно-розовая нежно розовый светло-розовый pink қызғылт"
+  },
+  {
+    "key": "peony-6",
+    "name": "Пион · нежно-розовый",
+    "keywords": "сәлдегүл шұғынық peony paeonia Нежно-розовая нежно розовый светло-розовый pink қызғылт Сара Бернар Сара Бернард Sarah Bernhardt"
+  },
+  {
+    "key": "gerbera-6",
+    "name": "Гербера · нежно-розовая",
+    "keywords": "gerbera гербера Нежно-розовая нежно розовый светло-розовый pink қызғылт"
+  },
+  {
+    "key": "stock-6",
+    "name": "Маттиола · нежно-розовая",
+    "keywords": "матиола левкой matthiola stock Нежно-розовая нежно розовый светло-розовый pink қызғылт"
+  },
+  {
+    "key": "tulip-6",
+    "name": "Тюльпан · нежно-розовый",
+    "keywords": "tulip tulipa қызғалдақ жауқазын Нежно-розовая нежно розовый светло-розовый pink қызғылт Династи Dynasty"
+  },
+  {
+    "key": "double-tulip-6",
+    "name": "Махровый тюльпан · нежно-розовый",
+    "keywords": "double tulip пионовидный қызғалдақ Нежно-розовая нежно розовый светло-розовый pink қызғылт Анжелика Angelique"
+  },
+  {
+    "key": "alstroemeria-6",
+    "name": "Альстромерия · нежно-розовая",
+    "keywords": "алстромерия альстремерия alstroemeria перуанская лилия Нежно-розовая нежно розовый светло-розовый pink қызғылт"
+  },
+  {
+    "key": "garden-rose-6",
+    "name": "Пионовидная роза · оранжевая",
+    "keywords": "пионовидка garden rose david austin дэвид остин раушан Оранжевая оранжевый orange қызғылт сары Фри Спирит Free Spirit"
+  },
+  {
+    "key": "lily-6",
+    "name": "Лилия · нежно-розовая",
+    "keywords": "лилии лалагүл lily lilium Нежно-розовая нежно розовый светло-розовый pink қызғылт"
+  },
+  {
+    "key": "ranunculus-6",
+    "name": "Ранункулюс · нежно-розовый",
+    "keywords": "ранункулус лютик азиатский ranunculus клуни клони cloni Нежно-розовая нежно розовый светло-розовый pink қызғылт"
+  },
+  {
+    "key": "mix-6",
+    "name": "Гиацинт розовый",
+    "keywords": "hyacinth"
+  },
+  {
+    "key": "orchid-6",
+    "name": "Орхидея цимбидиум · нежно-розовая",
+    "keywords": "цимбидиум cymbidium орхидея orchid ветка Нежно-розовая нежно розовый светло-розовый pink қызғылт"
+  },
+  {
+    "key": "seasonal-6",
+    "name": "Анемон белый",
+    "keywords": "анемона ветреница anemone"
+  },
+  {
+    "key": "delphinium-6",
+    "name": "Дельфиниум · пудровый",
+    "keywords": "дельфинум шпорник живокость delphinium Пудровая пудровый blush розовый қызғылт"
+  },
+  {
+    "key": "calla-6",
+    "name": "Калла · нежно-розовая",
+    "keywords": "каллы зантедеския calla zantedeschia белокрыльник Нежно-розовая нежно розовый светло-розовый pink қызғылт"
+  },
+  {
+    "key": "dahlia-6",
+    "name": "Георгин · нежно-розовый",
+    "keywords": "георгина dahlia Нежно-розовая нежно розовый светло-розовый pink қызғылт"
+  },
+  {
+    "key": "stems-6",
+    "name": "Орхидея фаленопсис · белая",
+    "keywords": "phalaenopsis орхидея orchid"
+  },
+  {
+    "key": "accents-6",
+    "name": "Нобилис",
+    "keywords": "нобилис пихта хвоя nobilis abies"
+  },
+  {
+    "key": "rose-7",
+    "name": "Роза · персиковая",
+    "keywords": "rose rosa раушан раушангүл эквадор кения голландия моноголовая Персиковая персиковый peach Кахала Kahala Шиммер Shimmer"
+  },
+  {
+    "key": "spray-rose-7",
+    "name": "Кустовая роза · оранжевая",
+    "keywords": "spray rose спрей роза кустовая раушан Оранжевая оранжевый orange қызғылт сары"
+  },
+  {
+    "key": "hydrangea-7",
+    "name": "Гортензия · ярко-розовая",
+    "keywords": "гидрангея гидрангия hydrangea Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт"
+  },
+  {
+    "key": "carnation-7",
+    "name": "Гвоздика · ярко-розовая",
+    "keywords": "диантус dianthus carnation қалампыр Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт"
+  },
+  {
+    "key": "eustoma-7",
+    "name": "Эустома · персиковая",
+    "keywords": "лизиантус лизиант эустома lisianthus eustoma ирландская роза Персиковая персиковый peach"
+  },
+  {
+    "key": "spray-chrysanthemum-7",
+    "name": "Кустовая хризантема · ярко-розовая",
+    "keywords": "spray chrysanthemum хризантема кустовая бақытгүл Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт"
+  },
+  {
+    "key": "chrysanthemum-7",
+    "name": "Одноголовая хризантема · ярко-розовая",
+    "keywords": "chrysanthemum хризантема одноголовая крупноцветковая бақытгүл Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт"
+  },
+  {
+    "key": "peony-7",
+    "name": "Пион · ярко-розовый",
+    "keywords": "сәлдегүл шұғынық peony paeonia Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт Канзас Kansas"
+  },
+  {
+    "key": "gerbera-7",
+    "name": "Гербера · ярко-розовая",
+    "keywords": "gerbera гербера Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт"
+  },
+  {
+    "key": "stock-7",
+    "name": "Маттиола · ярко-розовая",
+    "keywords": "матиола левкой matthiola stock Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт"
+  },
+  {
+    "key": "tulip-7",
+    "name": "Тюльпан · ярко-розовый",
+    "keywords": "tulip tulipa қызғалдақ жауқазын Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт Барселона Barcelona"
+  },
+  {
+    "key": "double-tulip-7",
+    "name": "Махровый тюльпан · ярко-розовый",
+    "keywords": "double tulip пионовидный қызғалдақ Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт Дабл Прайс Double Price"
+  },
+  {
+    "key": "alstroemeria-7",
+    "name": "Альстромерия · ярко-розовая",
+    "keywords": "алстромерия альстремерия alstroemeria перуанская лилия Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт"
+  },
+  {
+    "key": "garden-rose-7",
+    "name": "Пионовидная роза · жёлтая",
+    "keywords": "пионовидка garden rose david austin дэвид остин раушан Жёлтая желтый жёлтый yellow сары Беатрис Beatrice"
+  },
+  {
+    "key": "lily-7",
+    "name": "Лилия · ярко-розовая",
+    "keywords": "лилии лалагүл lily lilium Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт Старгейзер Stargazer"
+  },
+  {
+    "key": "ranunculus-7",
+    "name": "Ранункулюс · ярко-розовый",
+    "keywords": "ранункулус лютик азиатский ranunculus клуни клони cloni Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт"
+  },
+  {
+    "key": "mix-7",
+    "name": "Гиацинт голубой",
+    "keywords": "hyacinth"
+  },
+  {
+    "key": "orchid-7",
+    "name": "Орхидея цимбидиум · ярко-розовая",
+    "keywords": "цимбидиум cymbidium орхидея orchid ветка Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт"
+  },
+  {
+    "key": "seasonal-7",
+    "name": "Хамелациум розовый",
+    "keywords": "хамелациум восковник chamelaucium waxflower"
+  },
+  {
+    "key": "delphinium-7",
+    "name": "Дельфиниум · ярко-розовый",
+    "keywords": "дельфинум шпорник живокость delphinium Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт"
+  },
+  {
+    "key": "calla-7",
+    "name": "Калла · фиолетовая",
+    "keywords": "каллы зантедеския calla zantedeschia белокрыльник Фиолетовая фиолетовый purple күлгін"
+  },
+  {
+    "key": "dahlia-7",
+    "name": "Георгин · ярко-розовый",
+    "keywords": "георгина dahlia Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт"
+  },
+  {
+    "key": "stems-7",
+    "name": "Спирея белая",
+    "keywords": "spiraea таволга"
+  },
+  {
+    "key": "accents-7",
+    "name": "Хлопок белый",
+    "keywords": "cotton мақта сухоцвет"
+  },
+  {
+    "key": "rose-8",
+    "name": "Роза · жёлтая",
+    "keywords": "rose rosa раушан раушангүл эквадор кения голландия моноголовая Жёлтая желтый жёлтый yellow сары Пенни Лейн Penny Lane"
+  },
+  {
+    "key": "spray-rose-8",
+    "name": "Кустовая роза · красная",
+    "keywords": "spray rose спрей роза кустовая раушан Красная красный красное red қызыл Рубикон Rubicon"
+  },
+  {
+    "key": "hydrangea-8",
+    "name": "Гортензия · фиолетовая",
+    "keywords": "гидрангея гидрангия hydrangea Фиолетовая фиолетовый purple күлгін"
+  },
+  {
+    "key": "carnation-8",
+    "name": "Гвоздика · фиолетовая",
+    "keywords": "диантус dianthus carnation қалампыр Фиолетовая фиолетовый purple күлгін"
+  },
+  {
+    "key": "eustoma-8",
+    "name": "Эустома · ярко-розовая",
+    "keywords": "лизиантус лизиант эустома lisianthus eustoma ирландская роза Ярко-розовая ярко розовый малиновый hot pink фуксия қызғылт"
+  },
+  {
+    "key": "spray-chrysanthemum-8",
+    "name": "Кустовая хризантема · лавандовая",
+    "keywords": "spray chrysanthemum хризантема кустовая бақытгүл Лавандовая лавандовый лаванда lavender"
+  },
+  {
+    "key": "chrysanthemum-8",
+    "name": "Одноголовая хризантема · лавандовая",
+    "keywords": "chrysanthemum хризантема одноголовая крупноцветковая бақытгүл Лавандовая лавандовый лаванда lavender"
+  },
+  {
+    "key": "peony-8",
+    "name": "Пион · лавандовый",
+    "keywords": "сәлдегүл шұғынық peony paeonia Лавандовая лавандовый лаванда lavender"
+  },
+  {
+    "key": "gerbera-8",
+    "name": "Гербера · коралловая",
+    "keywords": "gerbera гербера Коралловая коралловый coral"
+  },
+  {
+    "key": "stock-8",
+    "name": "Маттиола · фиолетовая",
+    "keywords": "матиола левкой matthiola stock Фиолетовая фиолетовый purple күлгін"
+  },
+  {
+    "key": "tulip-8",
+    "name": "Тюльпан · фиолетовый",
+    "keywords": "tulip tulipa қызғалдақ жауқазын Фиолетовая фиолетовый purple күлгін Пёрпл Принс Purple Prince"
+  },
+  {
+    "key": "double-tulip-8",
+    "name": "Махровый тюльпан · фиолетовый",
+    "keywords": "double tulip пионовидный қызғалдақ Фиолетовая фиолетовый purple күлгін Блю Даймонд Blue Diamond"
+  },
+  {
+    "key": "alstroemeria-8",
+    "name": "Альстромерия · фиолетовая",
+    "keywords": "алстромерия альстремерия alstroemeria перуанская лилия Фиолетовая фиолетовый purple күлгін"
+  },
+  {
+    "key": "garden-rose-8",
+    "name": "Пионовидная роза · лавандовая",
+    "keywords": "пионовидка garden rose david austin дэвид остин раушан Лавандовая лавандовый лаванда lavender"
+  },
+  {
+    "key": "lily-8",
+    "name": "Лилия · белая с розовой каймой",
+    "keywords": "лилии лалагүл lily lilium Белая с розовой каймой пикоти pink picotee"
+  },
+  {
+    "key": "ranunculus-8",
+    "name": "Ранункулюс · фиолетовый",
+    "keywords": "ранункулус лютик азиатский ranunculus клуни клони cloni Фиолетовая фиолетовый purple күлгін"
+  },
+  {
+    "key": "mix-8",
+    "name": "Гипсофила белая",
+    "keywords": "гипсофилла качим gypsophila baby breath"
+  },
+  {
+    "key": "orchid-8",
+    "name": "Орхидея цимбидиум · фиолетовая",
+    "keywords": "цимбидиум cymbidium орхидея orchid ветка Фиолетовая фиолетовый purple күлгін"
+  },
+  {
+    "key": "seasonal-8",
+    "name": "Аллиум фиолетовый",
+    "keywords": "allium декоративный лук"
+  },
+  {
+    "key": "delphinium-8",
+    "name": "Дельфиниум · фиолетовый",
+    "keywords": "дельфинум шпорник живокость delphinium Фиолетовая фиолетовый purple күлгін"
+  },
+  {
+    "key": "calla-8",
+    "name": "Калла · тёмно-бордовая",
+    "keywords": "каллы зантедеския calla zantedeschia белокрыльник Тёмно-бордовая темно бордовый black"
+  },
+  {
+    "key": "dahlia-8",
+    "name": "Георгин · фиолетовый",
+    "keywords": "георгина dahlia Фиолетовая фиолетовый purple күлгін"
+  },
+  {
+    "key": "stems-8",
+    "name": "Эрингиум синий",
+    "keywords": "eryngium синеголовник"
+  },
+  {
+    "key": "accents-8",
+    "name": "Лагурус бежевый",
+    "keywords": "зайцехвост lagurus bunny tail сухоцвет"
+  },
+  {
+    "key": "rose-9",
+    "name": "Роза · лавандовая",
+    "keywords": "rose rosa раушан раушангүл эквадор кения голландия моноголовая Лавандовая лавандовый лаванда lavender Мемори Лейн Memory Lane Кул Вотер Cool Water"
+  },
+  {
+    "key": "spray-rose-9",
+    "name": "Кустовая роза · лавандовая",
+    "keywords": "spray rose спрей роза кустовая раушан Лавандовая лавандовый лаванда lavender Мисти Бабблс Мисти Баблс Misty Bubbles"
+  },
+  {
+    "key": "hydrangea-9",
+    "name": "Гортензия · бордовая",
+    "keywords": "гидрангея гидрангия hydrangea Бордовая бордовый винный burgundy"
+  },
+  {
+    "key": "carnation-9",
+    "name": "Гвоздика · бордовая",
+    "keywords": "диантус dianthus carnation қалампыр Бордовая бордовый винный burgundy"
+  },
+  {
+    "key": "eustoma-9",
+    "name": "Эустома · белая с фиолетовой каймой",
+    "keywords": "лизиантус лизиант эустома lisianthus eustoma ирландская роза Белая с фиолетовой каймой пикоти purple picotee"
+  },
+  {
+    "key": "spray-chrysanthemum-9",
+    "name": "Кустовая хризантема · зелёная",
+    "keywords": "spray chrysanthemum хризантема кустовая бақытгүл Зелёная зелёный зеленый лайм green жасыл Сантини Santini Филин Грин Feeling Green"
+  },
+  {
+    "key": "chrysanthemum-9",
+    "name": "Одноголовая хризантема · зелёная",
+    "keywords": "chrysanthemum хризантема одноголовая крупноцветковая бақытгүл Зелёная зелёный зеленый лайм green жасыл Анастасия грин Anastasia Green"
+  },
+  {
+    "key": "peony-9",
+    "name": "Пион · бордовый",
+    "keywords": "сәлдегүл шұғынық peony paeonia Бордовая бордовый винный burgundy Баккей Белл Buckeye Belle"
+  },
+  {
+    "key": "gerbera-9",
+    "name": "Гербера · бордовая",
+    "keywords": "gerbera гербера Бордовая бордовый винный burgundy"
+  },
+  {
+    "key": "stock-9",
+    "name": "Маттиола · лавандовая",
+    "keywords": "матиола левкой matthiola stock Лавандовая лавандовый лаванда lavender"
+  },
+  {
+    "key": "tulip-9",
+    "name": "Тюльпан · бордовый",
+    "keywords": "tulip tulipa қызғалдақ жауқазын Бордовая бордовый винный burgundy Роналдо Ronaldo"
+  },
+  {
+    "key": "double-tulip-9",
+    "name": "Махровый тюльпан · бордовый",
+    "keywords": "double tulip пионовидный қызғалдақ Бордовая бордовый винный burgundy Блэк Хиро Black Hero"
+  },
+  {
+    "key": "alstroemeria-9",
+    "name": "Альстромерия · бордовая",
+    "keywords": "алстромерия альстремерия alstroemeria перуанская лилия Бордовая бордовый винный burgundy"
+  },
+  {
+    "key": "garden-rose-9",
+    "name": "Пионовидная роза · красная",
+    "keywords": "пионовидка garden rose david austin дэвид остин раушан Красная красный красное red қызыл Тэсс Tess"
+  },
+  {
+    "key": "lily-9",
+    "name": "Лилия · бордовая",
+    "keywords": "лилии лалагүл lily lilium Бордовая бордовый винный burgundy"
+  },
+  {
+    "key": "ranunculus-9",
+    "name": "Ранункулюс · бордовый",
+    "keywords": "ранункулус лютик азиатский ranunculus клуни клони cloni Бордовая бордовый винный burgundy"
+  },
+  {
+    "key": "mix-9",
+    "name": "Статица лавандовая",
+    "keywords": "лимониум кермек statice limonium"
+  },
+  {
+    "key": "orchid-9",
+    "name": "Орхидея цимбидиум · зелёная",
+    "keywords": "цимбидиум cymbidium орхидея orchid ветка Зелёная зелёный зеленый лайм green жасыл"
+  },
+  {
+    "key": "seasonal-9",
+    "name": "Антирринум белый",
+    "keywords": "львиный зев антиринум snapdragon antirrhinum"
+  },
+  {
+    "key": "delphinium-9",
+    "name": "Дельфиниум · лавандовый",
+    "keywords": "дельфинум шпорник живокость delphinium Лавандовая лавандовый лаванда lavender"
+  },
+  {
+    "key": "calla-9",
+    "name": "Калла · лавандовая",
+    "keywords": "каллы зантедеския calla zantedeschia белокрыльник Лавандовая лавандовый лаванда lavender"
+  },
+  {
+    "key": "dahlia-9",
+    "name": "Георгин · бордовый",
+    "keywords": "георгина dahlia Бордовая бордовый винный burgundy"
+  },
+  {
+    "key": "stems-9",
+    "name": "Душистый горошек розовый",
+    "keywords": "латирус lathyrus sweet pea"
+  },
+  {
+    "key": "accents-9",
+    "name": "Колосья пшеницы",
+    "keywords": "пшеница wheat бидай сухоцвет"
+  },
+  {
+    "key": "rose-10",
+    "name": "Роза · бордовая",
+    "keywords": "rose rosa раушан раушангүл эквадор кения голландия моноголовая Бордовая бордовый винный burgundy Блэк Баккара Black Baccara"
+  },
+  {
+    "key": "spray-rose-10",
+    "name": "Кустовая роза · бордовая",
+    "keywords": "spray rose спрей роза кустовая раушан Бордовая бордовый винный burgundy"
+  },
+  {
+    "key": "hydrangea-10",
+    "name": "Гортензия · лавандовая",
+    "keywords": "гидрангея гидрангия hydrangea Лавандовая лавандовый лаванда lavender"
+  },
+  {
+    "key": "carnation-10",
+    "name": "Гвоздика · персиковая",
+    "keywords": "диантус dianthus carnation қалампыр Персиковая персиковый peach"
+  },
+  {
+    "key": "eustoma-10",
+    "name": "Эустома · белая с розовой каймой",
+    "keywords": "лизиантус лизиант эустома lisianthus eustoma ирландская роза Белая с розовой каймой пикоти pink picotee"
+  },
+  {
+    "key": "spray-chrysanthemum-10",
+    "name": "Кустовая хризантема · бронзовая",
+    "keywords": "spray chrysanthemum хризантема кустовая бақытгүл Бронзовая бронзовый bronze"
+  },
+  {
+    "key": "chrysanthemum-10",
+    "name": "Одноголовая хризантема · бронзовая",
+    "keywords": "chrysanthemum хризантема одноголовая крупноцветковая бақытгүл Бронзовая бронзовый bronze"
+  },
+  {
+    "key": "peony-10",
+    "name": "Пион · пудровый",
+    "keywords": "сәлдегүл шұғынық peony paeonia Пудровая пудровый blush розовый қызғылт"
+  },
+  {
+    "key": "gerbera-10",
+    "name": "Гербера · персиковая",
+    "keywords": "gerbera гербера Персиковая персиковый peach"
+  },
+  {
+    "key": "stock-10",
+    "name": "Маттиола · сиреневая",
+    "keywords": "матиола левкой matthiola stock Сиреневая сиреневый lilac"
+  },
+  {
+    "key": "tulip-10",
+    "name": "Тюльпан · персиковый",
+    "keywords": "tulip tulipa қызғалдақ жауқазын Персиковая персиковый peach"
+  },
+  {
+    "key": "double-tulip-10",
+    "name": "Махровый тюльпан · персиковый",
+    "keywords": "double tulip пионовидный қызғалдақ Персиковая персиковый peach Ла Бель Эпок La Belle Epoque"
+  },
+  {
+    "key": "alstroemeria-10",
+    "name": "Альстромерия · персиковая",
+    "keywords": "алстромерия альстремерия alstroemeria перуанская лилия Персиковая персиковый peach"
+  },
+  {
+    "key": "garden-rose-10",
+    "name": "Пионовидная роза · бордовая",
+    "keywords": "пионовидка garden rose david austin дэвид остин раушан Бордовая бордовый винный burgundy"
+  },
+  {
+    "key": "lily-10",
+    "name": "Лилия · персиковая",
+    "keywords": "лилии лалагүл lily lilium Персиковая персиковый peach"
+  },
+  {
+    "key": "ranunculus-10",
+    "name": "Ранункулюс · персиковый",
+    "keywords": "ранункулус лютик азиатский ranunculus клуни клони cloni Персиковая персиковый peach"
+  },
+  {
+    "key": "mix-10",
+    "name": "Эвкалипт Сильвер Доллар",
+    "keywords": "eucalyptus silver dollar"
+  },
+  {
+    "key": "orchid-10",
+    "name": "Орхидея цимбидиум · персиковая",
+    "keywords": "цимбидиум cymbidium орхидея orchid ветка Персиковая персиковый peach"
+  },
+  {
+    "key": "seasonal-10",
+    "name": "Астильба розовая",
+    "keywords": "astilbe"
+  },
+  {
+    "key": "delphinium-10",
+    "name": "Дельфиниум · сиреневый",
+    "keywords": "дельфинум шпорник живокость delphinium Сиреневая сиреневый lilac"
+  },
+  {
+    "key": "calla-10",
+    "name": "Калла · персиковая",
+    "keywords": "каллы зантедеския calla zantedeschia белокрыльник Персиковая персиковый peach"
+  },
+  {
+    "key": "dahlia-10",
+    "name": "Георгин · персиковый",
+    "keywords": "георгина dahlia Персиковая персиковый peach"
+  },
+  {
+    "key": "stems-10",
+    "name": "Мак красный",
+    "keywords": "papaver poppy көкнәр"
+  },
+  {
+    "key": "accents-10",
+    "name": "Скабиоза белая",
+    "keywords": "scabiosa"
+  },
+  {
+    "key": "group-houseplant",
+    "name": "Комнатные растения",
+    "keywords": "комнатный горшечный небольшой компактный замиокулькас суккулент кактус пахира фикус растение"
+  },
+  {
+    "key": "group-floor-plant",
+    "name": "Крупные растения",
+    "keywords": "крупный напольный большая высокий пальма драцена пахира дерево комнатное"
+  },
+  {
+    "key": "group-flowering-pot",
+    "name": "Цветущие растения в горшке",
+    "keywords": "горшечные цветущая орхидея каланхое герань фаленопсис комнатный цветок"
+  },
+  {
+    "key": "group-planters",
+    "name": "Горшки и кашпо",
+    "keywords": "кашпо горшок горшки керамический вазон емкость"
+  },
+  {
+    "key": "group-soil",
+    "name": "Грунт и дренаж",
+    "keywords": "почва грунт субстрат дренаж перлит торф кора керамзит земля"
+  },
+  {
+    "key": "group-plant-care",
+    "name": "Средства для ухода за растениями",
+    "keywords": "уход удобрение подкормка защита растений корневин агрикола"
+  },
+  {
+    "key": "group-plush",
+    "name": "Мягкие игрушки",
+    "keywords": "игрушка игрушки плюш мишка зайка медведь мягкая собачка"
+  },
+  {
+    "key": "group-balloons",
+    "name": "Воздушные шары",
+    "keywords": "шарик шары воздушный гелий фольгированный звезда цифра"
+  },
+  {
+    "key": "group-bouquet-wrap",
+    "name": "Упаковка для букетов",
+    "keywords": "пленка упаковка бумага крафт тишью рулон лента букет целлофан"
+  },
+  {
+    "key": "group-gift-box",
+    "name": "Подарочные коробки и пакеты",
+    "keywords": "подарок коробка пакет ручки подарочная упаковка"
+  },
+  {
+    "key": "group-cards",
+    "name": "Открытки и конверты",
+    "keywords": "открытка поздравление валентинка конверт полиграфия"
+  },
+  {
+    "key": "group-dried",
+    "name": "Сухоцветы",
+    "keywords": "сухоцвет сухоцветы лагурус колоски пампас ковыль сухой"
+  },
+  {
+    "key": "group-candles",
+    "name": "Свечи и подсвечники",
+    "keywords": "свеча свечи воск восковые подсвечник огонь"
+  },
+  {
+    "key": "group-decor",
+    "name": "Вазы, декор и сувениры",
+    "keywords": "декор ваза керамика сувенир статуэтка фигурка топпер"
+  },
+  {
+    "key": "group-tools",
+    "name": "Инструменты и инвентарь",
+    "keywords": "секатор нож тейп лента инструмент инвентарь фартук лейка"
+  }
+]

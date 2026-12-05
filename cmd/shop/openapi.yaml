@@ -183,6 +183,40 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {description: Удаляемая категория не найдена}
         '409': {description: Категория назначения недоступна}
+  /api/product-image-catalog:
+    get:
+      summary: Встроенный каталог изображений (администратор)
+      responses:
+        '200':
+          description: Изображения в порядке показа
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [key, name, keywords]
+                  properties:
+                    key: {type: string, description: Ключ файла в /product-images/}
+                    name: {type: string}
+                    keywords: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/products/{id}/photo:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      summary: Собственное фото товара
+      responses:
+        '200':
+          description: Фото с закрытым доступом и без кеширования
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+            image/png:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {description: Фото отсутствует}
   /api/products:
     get:
       summary: Список товаров
@@ -304,6 +338,37 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Конфликт текущего состояния}
         '404': {description: Запись не найдена}
+  /api/inventory:
+    get:
+      summary: Получить товары и актуальные партии для пересчёта (администратор)
+      responses:
+        '200':
+          description: Остатки и версии товаров на один момент времени
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InventorySheet'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      summary: Провести инвентаризацию одним документом (администратор)
+      description: Тело запроса JSON до 1 МиБ. Для больших документов поддерживается Content-Encoding gzip.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InventoryInput'}
+      responses:
+        '200':
+          description: Номер проведённой инвентаризации, включая повтор того же запроса
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdResult'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Не найден товар или его партия}
+        '409': {description: Изменились остатки или идентификатор запроса уже использован с другими данными}
+        '415': {description: Неизвестный формат сжатия тела запроса}
   /api/batches:
     get:
       summary: Остатки по партиям
@@ -515,6 +580,57 @@ paths:
               schema: {$ref: '#/components/schemas/Client'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {description: Клиент не найден}
+    put:
+      summary: Изменить имя и телефон клиента (администратор)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, phone, contact_version]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 120}
+                phone: {type: string}
+                contact_version: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: Актуальная карточка клиента после операции
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Client'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Клиент не найден}
+        '409': {description: Телефон занят или версия контактов устарела}
+  /api/clients/{id}/bonuses:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      summary: Начислить или списать бонусы вручную (администратор)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request_id, amount, reason]
+              properties:
+                request_id: {type: string, format: uuid}
+                amount: {type: integer, minimum: -10000000000000, maximum: 10000000000000, not: {const: 0}, description: Положительное число для начисления или отрицательное для списания}
+                reason: {type: string, minLength: 1, maxLength: 1000}
+      responses:
+        '200':
+          description: Актуальная карточка клиента после операции
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Client'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Клиент не найден}
+        '409': {description: Недостаточно бонусов или номер операции уже использован с другими данными}
   /api/loyalty:
     get:
       summary: Параметры бонусной программы
@@ -662,6 +778,69 @@ components:
             properties:
               name: {type: string, minLength: 1, maxLength: 120}
   schemas:
+    InventorySheet:
+      type: object
+      required: [today, categories, products]
+      properties:
+        today: {type: string, format: date, description: Сегодня в часовом поясе магазина}
+        categories:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: {type: string}
+              name: {type: string}
+        products:
+          type: array
+          items:
+            type: object
+            required: [id, name, category, category_name, photo_key, photo_revision, version, last_cost, lots]
+            properties:
+              id: {type: integer}
+              name: {type: string}
+              category: {type: string}
+              category_name: {type: string}
+              photo_key: {type: [string, 'null']}
+              photo_revision: {type: [string, 'null'], format: uuid}
+              version: {type: integer, minimum: 0}
+              last_cost: {type: [integer, 'null'], minimum: 0, description: Последняя закупка в сотых тенге}
+              lots:
+                type: array
+                items:
+                  type: object
+                  required: [id, remaining, cost, received]
+                  properties:
+                    id: {type: integer}
+                    remaining: {type: integer, minimum: 1}
+                    cost: {$ref: '#/components/schemas/Money'}
+                    received: {type: string, format: date}
+    InventoryInput:
+      type: object
+      required: [request_id, reason, items]
+      properties:
+        request_id: {type: string, format: uuid}
+        reason: {type: string, minLength: 1, maxLength: 1000}
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [product_id, version, lines]
+            properties:
+              product_id: {type: integer, minimum: 1}
+              version: {type: integer, minimum: 0}
+              lines:
+                type: array
+                minItems: 1
+                items:
+                  type: object
+                  required: [quantity, cost]
+                  properties:
+                    batch_id: {type: integer, minimum: 0, description: Идентификатор существующей партии или 0 для новой}
+                    quantity: {type: integer, minimum: 0, maximum: 1000000, description: Фактический остаток партии. Для новой партии строго больше нуля.}
+                    cost: {type: integer, minimum: 0, maximum: 10000000000, description: Закупочная цена в сотых тенге}
+                    received: {type: string, format: date, description: Обязательна для новой партии и запрещена для существующей}
     CommerceKey:
       type: object
       required: [request_id]
@@ -692,6 +871,12 @@ components:
         - type: object
           properties:
             batches: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/BatchChoice'}}
+    PricedAssemblyComponent:
+      allOf:
+        - {$ref: '#/components/schemas/AssemblyComponent'}
+        - type: object
+          properties:
+            unit_price: {type: integer, minimum: 0, maximum: 10000000000}
     Allocation:
       allOf:
         - {$ref: '#/components/schemas/BatchChoice'}
@@ -732,7 +917,7 @@ components:
             recipe_id: {type: integer, minimum: 0}
             price: {type: [integer, 'null'], minimum: 0, maximum: 10000000000}
             recommendation: {$ref: '#/components/schemas/Money'}
-            components: {type: array, minItems: 1, maxItems: 40, items: {$ref: '#/components/schemas/AssemblyComponent'}}
+            components: {type: array, minItems: 1, maxItems: 40, items: {$ref: '#/components/schemas/PricedAssemblyComponent'}}
     AssemblyWrite:
       allOf:
         - {$ref: '#/components/schemas/CommerceKey'}
@@ -795,7 +980,8 @@ components:
         client_id: {type: [integer, 'null']}
         sale_id: {type: [integer, 'null']}
         author_id: {type: [integer, 'null']}
-        kind: {enum: [earn, spend, expire, restore, reverse, adjust_earn, disable_expiry]}
+        kind: {enum: [earn, spend, expire, restore, reverse, adjust_earn, disable_expiry, opening_balance, manual_credit, manual_debit]}
+        reason: {type: [string, 'null'], description: Обязательна для ручных операций}
         amount: {type: integer}
         expires_at: {type: [string, 'null'], format: date-time}
         created_at: {type: string, format: date-time}
@@ -812,11 +998,12 @@ components:
         balance: {type: integer}
     Client:
       type: object
-      required: [id, phone, name, balance, lots, sales, journal]
+      required: [id, phone, name, contact_version, balance, lots, sales, journal]
       properties:
         id: {type: integer}
         phone: {type: string}
         name: {type: string}
+        contact_version: {type: integer, minimum: 1}
         balance: {type: integer}
         lots:
           type: array
@@ -1034,7 +1221,7 @@ components:
       type: [string, 'null']
       description: Процент в виде строки с точкой и до четырёх знаков либо null
       example: '87.5'
-    ProductInput:
+    ProductFields:
       type: object
       required: [name, category]
       properties:
@@ -1043,17 +1230,38 @@ components:
         markup:
           $ref: '#/components/schemas/Markup'
           description: При PUT отсутствие поля сохраняет текущую наценку, null включает общую наценку
+    ProductInput:
+      allOf:
+        - {$ref: '#/components/schemas/ProductFields'}
+        - type: object
+          properties:
+            photo:
+              description: При PUT отсутствие поля сохраняет фото, null сбрасывает выбор
+              oneOf:
+                - type: 'null'
+                - type: object
+                  required: [key]
+                  additionalProperties: false
+                  properties:
+                    key: {type: string}
+                - type: object
+                  required: [data]
+                  additionalProperties: false
+                  properties:
+                    data: {type: string, contentEncoding: base64, description: JPEG или PNG до 4 МиБ и 24 Мп}
     Product:
       allOf:
-        - {$ref: '#/components/schemas/ProductInput'}
+        - {$ref: '#/components/schemas/ProductFields'}
         - type: object
-          required: [id, category_name, retail, markup, remaining]
+          required: [id, category_name, retail, markup, remaining, photo_key, photo_revision]
           properties:
             id: {type: integer}
             category_name: {type: string}
             retail: {$ref: '#/components/schemas/Money'}
             markup: {$ref: '#/components/schemas/Markup'}
             remaining: {type: integer, minimum: 0}
+            photo_key: {type: [string, 'null']}
+            photo_revision: {type: [string, 'null'], format: uuid}
     ReceiptLine:
       type: object
       required: [product_id, quantity, cost, retail, previous_retail, keep_price, markup]
@@ -1110,7 +1318,7 @@ components:
         id: {type: integer}
         batch_id: {type: [integer, 'null']}
         quantity: {type: integer}
-        reason: {type: string, enum: [receipt, wilt, damage, spoilage, shortage, other, assembly, sale, return, dismantle, bouquet_loss]}
+        reason: {type: string, enum: [receipt, wilt, damage, spoilage, shortage, other, assembly, sale, return, dismantle, bouquet_loss, inventory_surplus, inventory_shortage, inventory_revalue_out, inventory_revalue_in]}
         comment: {type: string}
         created_at: {type: string, format: date-time}
         name: {type: string}
