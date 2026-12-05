@@ -88,20 +88,26 @@ func testCommerce(t *testing.T, db *sql.DB, request func(string, string, any, *h
 	receive(rose, 1, 60000, 95000, 75000, "2026-10-03")
 	want(scalar("SELECT price FROM bouquets WHERE id=$1", bouquetID), 450000)
 
-	saleBody := jsonObject{"payment": "kaspi", "total": 640000, "lines": []saleChoice{
-		{BouquetID: bouquetID, component: component{Quantity: 1}}, {component: component{ProductID: rose, Quantity: 2}},
+	bouquetSalePrice, roseSalePrice := int64(480000), int64(70000)
+	saleBody := jsonObject{"payment": "kaspi", "total": 620000, "lines": []saleChoice{
+		{BouquetID: bouquetID, component: component{Quantity: 1}, UnitPrice: &bouquetSalePrice},
+		{component: component{ProductID: rose, Quantity: 2}, UnitPrice: &roseSalePrice},
 	}}
 	sale := readID(post("/api/sales", saleBody, seller, 200))
 	want(readID(post("/api/sales", saleBody, seller, 200)), sale)
 	post("/api/sales", jsonObject{"request_id": saleBody["request_id"], "payment": "card", "lines": saleBody["lines"]}, seller, 409)
 	salePath := fmt.Sprintf("/api/sales/%d", sale)
 	want(balance(oldRose), 1)
+	want(scalar("SELECT total FROM sales WHERE id=$1", sale), 620000)
 	want(scalar("SELECT cost FROM sales WHERE id=$1", sale), 330000)
+	want(scalar("SELECT price FROM bouquets WHERE id=$1", bouquetID), 450000)
+	want(scalar("SELECT retail FROM products WHERE id=$1", rose), 95000)
 	post(salePath+"/payment", jsonObject{"payment": "card", "version": 1}, seller, 200)
 	post(salePath+"/payment", jsonObject{"payment": "cash", "version": 1}, seller, 409)
 	partial := jsonObject{"version": 2, "returns": []returnChoice{{Line: 2, Quantity: 1}}}
 	post(salePath+"/return", partial, seller, 403)
 	post(salePath+"/return", partial, admin, 200)
+	want(scalar("SELECT delta FROM sale_events WHERE sale_id=$1 AND kind='return'", sale), -70000)
 	want(balance(oldRose), 2)
 	post(salePath+"/return", jsonObject{"version": 3, "returns": []returnChoice{{Line: 2, Quantity: 2}}}, admin, 409)
 	post(salePath+"/adjustment", jsonObject{"version": 3, "comment": "Согласованная цена", "total": 500000,
@@ -122,8 +128,9 @@ func testCommerce(t *testing.T, db *sql.DB, request func(string, string, any, *h
 
 	assembly.Components = components
 	assembly.Fee = 10000
-	direct := readID(post("/api/sales", jsonObject{"payment": "cash", "lines": []saleChoice{
-		{Assembly: &assembly, component: component{Quantity: 1}},
+	free := int64(0)
+	direct := readID(post("/api/sales", jsonObject{"payment": "cash", "total": 0, "lines": []saleChoice{
+		{Assembly: &assembly, component: component{Quantity: 1}, UnitPrice: &free},
 	}}, seller, 200))
 	want(balance(oldRose), 0)
 	want(balance(newRose), 8)
@@ -132,6 +139,7 @@ func testCommerce(t *testing.T, db *sql.DB, request func(string, string, any, *h
 	post(directPath, jsonObject{"version": 1, "full": true, "returns": []returnChoice{
 		{Line: 1, Quantity: 1, disposition: disposition{Outcome: "display"}}}}, seller, 200)
 	ready := scalar("SELECT id FROM bouquets WHERE status='display'")
+	want(scalar("SELECT price FROM bouquets WHERE id=$1", ready), price)
 	discardSale := readID(post("/api/sales", jsonObject{"payment": "cash", "lines": []saleChoice{
 		{BouquetID: ready, component: component{Quantity: 1}},
 	}}, seller, 200))
@@ -145,6 +153,15 @@ func testCommerce(t *testing.T, db *sql.DB, request func(string, string, any, *h
 		{component: component{ProductID: last, Quantity: 1}}, {component: component{ProductID: rose, Quantity: 999}},
 	}}
 	post("/api/sales", invalidSale, seller, 409)
+	negative := int64(-1)
+	post("/api/sales", jsonObject{"payment": "cash", "lines": []saleChoice{
+		{component: component{ProductID: last, Quantity: 1}},
+		{component: component{ProductID: rose, Quantity: 1}, UnitPrice: &negative},
+	}}, seller, 400)
+	maxPrice := int64(maxCommerceTotal)
+	post("/api/sales", jsonObject{"payment": "cash", "lines": []saleChoice{
+		{component: component{ProductID: rose, Quantity: 2}, UnitPrice: &maxPrice},
+	}}, seller, 400)
 	want(balance(lastBatch), 1)
 	statuses := make(chan int, 2)
 	var concurrent sync.WaitGroup

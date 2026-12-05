@@ -93,6 +93,9 @@ export function ClientPicker({request, timezone, onPick, onClose, openCard = fal
   request: Request; timezone: string; onPick: (client: Client) => void; onClose: () => void; openCard?: boolean
 }) {
   const [digits, setDigits] = useState('')
+  const [fullPhone, setFullPhone] = useState(false)
+  const [query, setQuery] = useState('')
+  const [matches, setMatches] = useState<ClientSummary[]>()
   const phone = formatPhone(digits)
   const [name, setName] = useState('')
   const [missing, setMissing] = useState(false)
@@ -104,8 +107,36 @@ export function ClientPicker({request, timezone, onPick, onClose, openCard = fal
     {found ? <>
       {openCard ? <p>{displayPhone(found.phone)} · Баланс {found.balance} бонусов</p> : <ClientCard client={found} timezone={timezone} />}
       <div className="actions"><Button onClick={() => onPick(found)}>{openCard ? 'Открыть карточку' : 'Выбрать клиента'}</Button>
+        <Button variant="outline" onClick={() => setFound(undefined)}>Вернуться к поиску</Button>
         <Button variant="outline" onClick={onClose}>Отмена</Button></div>
-    </> : <form className="stack" onSubmit={async event => {
+    </> : !fullPhone ? <form className="stack" onSubmit={async event => {
+      event.preventDefault()
+      if (!query.trim() || busy) return
+      setBusy(true)
+      setError('')
+      setMatches(undefined)
+      try {
+        setMatches(await request<ClientSummary[]>(`clients?q=${encodeURIComponent(query.trim())}`))
+      } catch (error) {setError((error as Error).message)}
+      finally {setBusy(false)}
+    }}>
+      <label>Имя или часть номера телефона<input type="search" required maxLength={120}
+        disabled={busy} value={query} onChange={event => {setQuery(event.target.value); setMatches(undefined); setError('')}} /></label>
+      {matches && (matches.length ? <ul className="cart-results">{matches.map(match => <li key={match.id}>
+        <Button variant="outline" disabled={busy} onClick={async () => {
+          setBusy(true)
+          setError('')
+          try {setFound(await request<Client>(`clients/${match.id}`))}
+          catch (error) {setError((error as Error).message)}
+          finally {setBusy(false)}
+        }}>{match.name} · {displayPhone(match.phone)}</Button>
+      </li>)}</ul> : <p role="status">Клиенты не найдены</p>)}
+      {busy && <p role="status">Загрузка…</p>}
+      <ErrorText message={error} />
+      <div className="actions"><Button type="submit" disabled={busy || !query.trim()}>Найти</Button>
+        <Button variant="outline" disabled={busy} onClick={() => {setFullPhone(true); setError('')}}>Ввести полный телефон</Button>
+        <Button variant="outline" disabled={busy} onClick={onClose}>Отмена</Button></div>
+    </form> : <form className="stack" onSubmit={async event => {
       event.preventDefault()
       if (digits.length !== 10) {setError('Введите 10 цифр после +7'); return}
       setBusy(true)
@@ -123,7 +154,7 @@ export function ClientPicker({request, timezone, onPick, onClose, openCard = fal
       } catch (error) {setError((error as Error).message)}
       finally {setBusy(false)}
     }}>
-      <label>Телефон<input type="tel" inputMode="numeric" autoComplete="tel" required pattern={String.raw`\+7 \(\d{3}\) \d{3}-\d{2}-\d{2}`}
+      <label>Телефон<input type="tel" inputMode="numeric" autoComplete="tel" required disabled={busy} pattern={String.raw`\+7 \(\d{3}\) \d{3}-\d{2}-\d{2}`}
         title="Введите 10 цифр после +7" value={phone}
         onFocus={event => {if (!digits) event.currentTarget.setSelectionRange(2, 2)}} onChange={event => {
           const input = event.currentTarget
@@ -139,6 +170,7 @@ export function ClientPicker({request, timezone, onPick, onClose, openCard = fal
       <ErrorText message={error} />
       <div className="actions"><Button type="submit" disabled={busy}>{missing ? 'Создать карточку' : 'Найти'}</Button>
         {missing && <Button variant="outline" disabled={busy} onClick={() => {setMissing(false); setError('')}}>Повторить поиск</Button>}
+        <Button variant="outline" disabled={busy} onClick={() => {setFullPhone(false); setMatches(undefined); setError('')}}>Поиск по имени или цифрам</Button>
         <Button variant="outline" onClick={onClose} disabled={busy}>Отмена</Button></div>
     </form>}
   </Dialog>
@@ -161,7 +193,7 @@ export function Clients({id, request, navigate}: {id: string; request: Request; 
   return <section className="panel stock">
     <div className="section-heading"><h1>{data?.client.name ?? 'Клиенты'}</h1>
       {id ? <Button variant="outline" onClick={() => navigate('clients')}>К списку</Button>
-        : <Button onClick={() => setPicker(true)}>Найти по телефону</Button>}</div>
+        : <Button onClick={() => setPicker(true)}>Найти клиента</Button>}</div>
     {error ? <ErrorText message={error} /> : id ? (data ? <ClientCard {...data} /> : <p role="status">Загрузка…</p>)
       : clients ? <Grid headers={['Клиент', 'Телефон', 'Баланс бонусов']} rows={clients.map(client => ({
         id: client.id, cells: [<a href={`/clients/${client.id}`}>{client.name}</a>, displayPhone(client.phone), client.balance],

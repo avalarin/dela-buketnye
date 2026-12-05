@@ -15,6 +15,9 @@ func (c commerceTx) sellLines(choices []saleChoice) ([]saleLine, int64, int64, e
 	lines := make([]saleLine, 0, len(choices))
 	var total, cost int64
 	for _, choice := range choices {
+		if choice.UnitPrice != nil && (*choice.UnitPrice < 0 || *choice.UnitPrice > maxCommerceTotal) {
+			return nil, 0, 0, invalid("Проверьте цену за единицу")
+		}
 		var line saleLine
 		var err error
 		switch {
@@ -30,9 +33,15 @@ func (c commerceTx) sellLines(choices []saleChoice) ([]saleLine, int64, int64, e
 		if err != nil {
 			return nil, 0, 0, err
 		}
+		if choice.UnitPrice != nil {
+			line.Price = *choice.UnitPrice
+		}
+		if line.Price > (maxCommerceTotal-total)/line.Quantity {
+			return nil, 0, 0, invalid("Сумма продажи слишком велика")
+		}
 		total += line.Price * line.Quantity
 		cost += line.Cost
-		if total > maxCommerceTotal || cost > maxCommerceTotal {
+		if cost > maxCommerceTotal {
 			return nil, 0, 0, invalid("Сумма продажи слишком велика")
 		}
 		lines = append(lines, line)
